@@ -6,24 +6,24 @@
 <meta name="description" content="Interactive IT Asset Master portfolio demo using fictional records only.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>IT Asset Master — Interactive demo</title>
-<link rel="stylesheet" href="styles.css?v=8">
-<script src="model.js?v=8" defer></script>
-<script src="app.js?v=8" defer></script>
+<link rel="stylesheet" href="styles.css?v=9">
+<script src="model.js?v=9" defer></script>
+<script src="app.js?v=9" defer></script>
 </head>
 <body>
 <a class="skip" href="#workspace">Skip to workspace</a>
 <header class="topbar"><div class="brand"><div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8m-4-4v4M7 8h5m-5 4h9"/></svg></div><div><strong>IT Asset Master</strong><small>Interactive portfolio demo</small></div></div><span class="demo-badge">DEMO ONLY</span></header>
 <div class="app-shell">
-<aside class="sidebar" aria-label="Workspace navigation"><div class="nav-label">WORKSPACE</div><nav>
+<aside class="sidebar" aria-label="Workspace navigation"><div class="nav-label">MANAGE</div><nav>
 <button data-view="assets" aria-current="page"><span aria-hidden="true">▦</span>Asset Master</button>
 <button data-view="staff"><span aria-hidden="true">◎</span>Staff Directory</button>
-<button data-view="reconcile"><span aria-hidden="true">⇄</span>Reconciliation</button>
+<div class="nav-label nav-group">RECONCILE</div><button data-view="reconcile"><span aria-hidden="true">⇄</span>Reconciliation</button>
 <button data-view="queue"><span aria-hidden="true">✓</span>Tiger Update</button>
-<button data-view="activity"><span aria-hidden="true">≡</span>Activity Log</button>
+<div class="nav-label nav-group">INSIGHTS</div><button data-view="activity"><span aria-hidden="true">≡</span>Activity Log</button>
 <button data-view="fleet"><span aria-hidden="true">▥</span>Fleet Intelligence</button>
 <button data-view="report"><span aria-hidden="true">▤</span>Operational Reporting</button>
-</nav><div class="sidebar-bottom"><strong>Demo environment</strong><p>No backend, external services or real records. All changes are temporary and reset on reload.</p><button class="btn secondary" data-action="sample">Reload sample data</button><button class="btn secondary" data-action="empty">Empty workspace</button></div></aside>
-<main><div class="banner" id="banner" role="status">Synthetic demo data</div><div class="toolbar"><label>Search<input id="search" type="search" placeholder="Asset, person, status…"></label><label>Site<select id="site"><option>All sites</option><option>Demo Office A</option><option>Demo Office B</option></select></label></div><p class="error" id="notice" role="alert"></p><div id="workspace" tabindex="-1"></div><noscript>This interactive demo requires JavaScript.</noscript><footer>Independent browser adaptation of a local IT asset management project. Do not enter actual staff or company information.</footer></main>
+</nav><div class="sidebar-bottom"><details class="demo-tools"><summary>Demo controls</summary><p>Fictional records. Changes reset on reload.</p><button class="btn secondary" data-action="sample">Reload sample data</button><button class="btn secondary" data-action="empty">Empty workspace</button></details></div></aside>
+<main><div class="workspace-top"><div class="breadcrumb">Workspace <span aria-hidden="true">/</span> <strong id="workspace-name">Asset Master</strong></div><span class="banner" id="banner" role="status">Sample workspace</span></div><div class="toolbar"><label class="search-label"><span class="sr-only">Search workspace</span><span class="search-icon" aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Asset, person, status…"></label><label class="site-label"><span>Site</span><select id="site"><option>All sites</option><option>Demo Office A</option><option>Demo Office B</option></select></label></div><p class="error" id="notice" role="alert"></p><div id="workspace" tabindex="-1"></div><noscript>This interactive demo requires JavaScript.</noscript><footer>Independent browser adaptation of a local IT asset management project. Do not enter actual staff or company information.</footer></main>
 </div>
 <dialog id="create-dialog" aria-labelledby="create-title"><div class="create-inner"><h2 id="create-title"></h2><div id="create-content"></div></div></dialog>
 <dialog id="detail" aria-labelledby="detail-title"><div id="detail-content"></div></dialog>
