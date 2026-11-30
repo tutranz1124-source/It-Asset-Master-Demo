@@ -562,5 +562,24 @@ const DemoModel = (() => {
     q.status="Completed";q.resolutionReason=reason;q.resolvedAt=stamp();
     recordDecision(state,{...d,local:q.baseline,reference:q.reference},"Accepted Reference",reason);
   }
-  return {create,addStaff,addAsset,edit,note,correctNote,differences,review,stage,decide,requiredChecks,statuses,categories,fields};
+  // A report is a detached current-state snapshot, never a mutation or historical reconstruction.
+  function operationalReport(state,site="All sites"){
+    if(!["All sites","Demo Office A","Demo Office B"].includes(site))throw new Error("Invalid report site.");
+    const inSite=a=>Boolean(a)&&(site==="All sites"||a.site===site);
+    const assets=state.assets.filter(inSite);
+    const allDiffs=differences(state);
+    const ds=allDiffs.filter(d=>inSite(d.local)||inSite(d.reference));
+    const pending=state.queue.filter(q=>q.status==="Pending"&&(inSite(q.baseline)||inSite(q.reference)||inSite(state.assets.find(a=>a.id===q.assetId))));
+    const queue=pending.map(q=>{
+      const d=allDiffs.find(d=>d.assetId===q.assetId);
+      return {id:q.id,tag:q.baseline.tag,at:q.at,reason:q.reason,stale:!d||d.signature!==q.signature};
+    });
+    const countStatus=status=>assets.filter(a=>a.status===status).length;
+    const records=ds.map(d=>({assetId:d.assetId,tag:(d.local||d.reference).tag,name:(d.local||d.reference).name,kind:d.kind,localSite:d.local?.site??null,referenceSite:d.reference?.site??null,decision:d.decision?.choice??null,reason:d.decision?.reason??null,decisionAt:d.decision?.at??null,changes:d.changes,pending:Boolean(d.pending),stale:d.stale}));
+    const events=state.events.filter(e=>[e.context,e.beforeContext,e.afterContext,e.recordedContext,e.comparison?.local,e.comparison?.reference].some(inSite));
+    const counts={total:assets.length,available:countStatus("Available"),checkedOut:countStatus("Checked Out"),inRepair:countStatus("In Repair"),retired:countStatus("Retired"),assigned:assets.filter(a=>a.staffId).length,repairWithAssignee:assets.filter(a=>a.status==="In Repair"&&a.staffId).length};
+    const comparison=state.referenceAt?{referenceAt:state.referenceAt,discrepancies:ds.length,different:ds.filter(d=>d.kind==="Different").length,realityOnly:ds.filter(d=>d.kind==="Reality only").length,referenceOnly:ds.filter(d=>d.kind==="Reference only").length,awaitingOfficial:ds.filter(d=>d.decision?.choice==="Await Official Update").length,investigate:ds.filter(d=>d.decision?.choice==="Investigate").length,keepReality:ds.filter(d=>d.decision?.choice==="Keep Reality").length,unreviewed:ds.filter(d=>!d.decision&&!d.pending).length,records}:null;
+    return freezeDeep(copy({demo:true,generatedAt:stamp(),site,scope:"Current inventory by actual site; comparisons and historical activity include either involved site. No historical reconstruction.",counts,comparison,queue:{pending:queue.length,stale:queue.filter(q=>q.stale).length,items:queue},health:{measured:null,confirmedServicePlans:null,reason:"Health and approved service-life evidence are not implemented in this web demo."},categories:categories.map(category=>({category,count:assets.filter(a=>a.category===category).length})),assets:assets.map(a=>context(state,a)),activity:{total:events.length,shown:Math.min(events.length,10),recent:events.slice(0,10)}}));
+  }
+  return {create,addStaff,addAsset,edit,note,correctNote,differences,operationalReport,review,stage,decide,requiredChecks,statuses,categories,fields};
 })();
