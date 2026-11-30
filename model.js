@@ -58,6 +58,30 @@ const DemoModel = (() => {
     if(n.status==="Retired"&&n.staffId)throw new Error("Retired devices must be unassigned.");
     return n;
   }
+  function nextDemoNumber(items,prefix,key) {
+    const max=items.reduce((n,item)=>{
+      const v=String(item[key]);
+      return v.startsWith(prefix)&&/^\d+$/.test(v.slice(prefix.length))?Math.max(n,Number(v.slice(prefix.length))):n;
+    },0);
+    return String(max+1).padStart(3,"0");
+  }
+  function addStaff(state,input) {
+    const name=String(input.name??"").trim(),role=String(input.role??"").trim(),site=String(input.site??"");
+    if(!name||name.length>80||!role||role.length>80)throw new Error("Enter a fictional name and role (1–80 characters).");
+    if(!["Demo Office A","Demo Office B"].includes(site))throw new Error("Choose a demo site.");
+    const n=nextDemoNumber(state.staff,"DEMO-EMP-","id");
+    const s={id:"DEMO-EMP-"+n,name,email:"demo-"+n+"@example.invalid",role,site};
+    state.staff.push(s);
+    return s;
+  }
+  function addAsset(state,input) {
+    const n=nextDemoNumber(state.assets,"DEMO-ASSET-","id");
+    const initial={id:"DEMO-ASSET-"+n,tag:"DEMO-"+n,name:"",category:"Laptop",site:"Demo Office A",staffId:"",status:"Available",ram:"",storage:""};
+    const a=normalize(state,initial,input);
+    state.assets.push(a);
+    event(state,a.id,"Created","New demo asset registered",fields.map(field=>({field,before:"",after:a[field]})));
+    return a;
+  }
   function edit(state,assetId,patch,source="Local edit") {
     const a=get(state,assetId),n=normalize(state,a,patch);
     const changes=fields.filter(k=>a[k]!==n[k]).map(k=>({field:k,before:a[k],after:n[k]}));
@@ -82,16 +106,16 @@ const DemoModel = (() => {
     if(state.queue.some(x=>x.assetId===assetId&&x.status==="Pending"))throw new Error("This asset already has a pending item.");
     const diff=differences(state).find(x=>x.assetId===assetId);
     if(!diff)throw new Error("No current differences to stage.");
-    state.queue.unshift({id:id("queue"),assetId,status:"Pending",changes:copy(diff.changes),at:stamp()});
+    state.queue.unshift({id:id("queue"),assetId,status:"Pending",changes:copy(diff.changes),baseline:Object.fromEntries(fields.map(k=>[k,get(state,assetId)[k]])),at:stamp()});
   }
   function decide(state,queueId,apply) {
     const q=state.queue.find(x=>x.id===queueId);
     if(!q||q.status!=="Pending")throw new Error("Only pending items can be reviewed.");
     if(!apply){q.status="Discarded";return;}
     const a=get(state,q.assetId);
-    if(q.changes.some(c=>a[c.field]!==c.before))throw new Error("Working data changed since staging. Discard and compare again.");
+    if(fields.some(k=>a[k]!==q.baseline[k]))throw new Error("Working data changed since staging. Discard and compare again.");
     edit(state,q.assetId,Object.fromEntries(q.changes.map(c=>[c.field,c.after])),"Confirmed reference update");
     q.status="Completed";
   }
-  return {create,edit,note,differences,stage,decide,statuses,categories,fields};
+  return {create,addStaff,addAsset,edit,note,differences,stage,decide,statuses,categories,fields};
 })();
