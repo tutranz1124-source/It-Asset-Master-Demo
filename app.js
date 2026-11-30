@@ -60,14 +60,41 @@ function staffView(){
  const shown=state.staff.filter(s=>inSite(s)&&matches(s.name,s.email,s.role,s.site));
  return '<div class="section-head"><div><h1>Staff Directory</h1><p>Find a person and inspect their linked devices without changing tabs.</p></div>'+button("Add staff","create-staff","","primary")+'</div><section class="panel">'+(shown.length?table(["Staff member","Role","Site","Assigned assets"],shown.map(s=>row(['<strong>'+h(s.name)+'</strong><small>'+h(s.email)+'</small>',h(s.role),h(s.site),state.assets.filter(a=>a.staffId===s.id).map(a=>button(a.tag+" · "+a.name,"detail",a.id,"secondary")).join(" ")||"None"]))):empty("No staff profiles in this view."))+'</section>';
 }
+function comparisonVisible(d){
+ const records=[d.local,d.reference].filter(Boolean);
+ return records.some(inSite)&&records.some(r=>matches(r.tag,r.name,r.site,staffName(r.staffId),d.kind,d.decision?.choice||""));
+}
+function reviewHistory(records){
+ return records.length?'<details class="review-history"><summary>Decision history ('+records.length+')</summary>'+records.map(d=>'<div class="review-line"><strong>'+h(d.tag+" · "+d.choice)+'</strong><small>'+h(time(d.at))+'</small><p>'+h(d.reason)+'</p></div>').join("")+'</details>':"";
+}
 function reconcileView(){
- const ds=M.differences(state).filter(d=>{const a=asset(d.assetId);return inSite(a)&&matches(a.tag,a.name,staffName(a.staffId));});
- return '<div class="section-head"><div><h1>Reality vs. AssetTiger</h1><p>Compare the working inventory with a fictional reference snapshot. Nothing is overwritten automatically.</p></div></div><div class="callout">Demo reference only. No live AssetTiger connection or write-back.</div><section class="panel"><div class="panel-head"><h2>Current differences</h2><span>'+ds.length+' assets</span></div>'+
- (ds.length?ds.map(d=>{const a=asset(d.assetId),pending=state.queue.some(q=>q.assetId===a.id&&q.status==="Pending");return '<article class="record"><div class="record-top"><div><strong>'+h(a.tag)+" · "+h(a.name)+'</strong><small>'+h(a.site)+'</small></div>'+(pending?pill("Pending"):button("Stage verified values","stage",a.id,"primary"))+'</div><div class="diff-label"><span>Field</span><span>Working value</span><span></span><span>Reference value</span></div>'+changes(d.changes)+'</article>';}).join(""):empty("No differences in this view."))+'</section>';
+ const ds=M.differences(state).filter(comparisonVisible);
+ const history=state.decisions.filter(d=>comparisonVisible({local:d.local,reference:d.reference,kind:d.kind,decision:d}));
+ const count=k=>ds.filter(d=>d.kind===k).length;
+ const pendingOfficial=ds.filter(d=>d.decision?.choice==="Await Official Update").length;
+ return '<div class="section-head"><div><h1>Reality vs. AssetTiger</h1><p>Compare, verify and record a decision. Neither source automatically overwrites the other.</p></div></div>'+
+ '<div class="callout">'+(state.referenceAt?'Fictional reference snapshot: '+h(time(state.referenceAt))+' · No live connection or write-back.':'No reference snapshot loaded. Absence of a snapshot is not evidence of a missing device.')+'</div>'+
+ '<div class="metrics">'+card("Different",count("Different"),"Matched identities with field differences")+card("Reality only",count("Reality only"),"Missing from reference")+card("Reference only",count("Reference only"),"Requires investigation")+card("Awaiting official update",pendingOfficial,"Still different; not resolved")+'</div>'+
+ '<section class="panel"><div class="panel-head"><h2>Current comparison</h2><span>'+ds.length+' records</span></div>'+
+ (ds.length?ds.map(d=>{const r=d.local||d.reference;
+ const decision=d.decision?'<div class="review-note">'+pill(d.decision.choice)+'<p>'+h(d.decision.reason)+'</p><small>'+h(time(d.decision.at))+'</small></div>':"";
+ const actions=d.pending?'<div class="callout">'+(d.stale?"Stale pending item — discard in Tiger Update.":"Pending review in Tiger Update.")+'</div>':'<div class="actions">'+button("Investigate","review-investigate",d.assetId,"secondary")+(d.local?button("Keep reality","review-keep",d.assetId,"secondary")+button("Await official update","review-await",d.assetId,"secondary"):"")+(d.kind==="Different"?button("Stage reference","stage",d.assetId,"primary"):"")+'</div>';
+ return '<article class="record"><div class="record-top"><div><strong>'+h(r.tag+" · "+r.name)+'</strong><small>'+h([d.local?.site,d.reference?.site].filter(Boolean).filter((v,i,x)=>x.indexOf(v)===i).join(" / "))+'</small></div>'+pill(d.kind)+'</div>'+
+ (d.kind==="Different"?'<div class="diff-label"><span>Field</span><span>Reality</span><span></span><span>Reference</span></div>'+changes(d.changes):'<p class="note-text">'+h(d.kind==="Reality only"?"No matching reference record. Keep the local device; verify the official register.":"No matching local record. Verify identity and physical existence before registering anything.")+'</p>')+decision+actions+'</article>';
+ }).join(""):empty(state.referenceAt?"No differences in this view.":"Load the fictional sample scenario to compare a reference."))+'</section>'+reviewHistory(history);
 }
 function queueView(){
- const list=state.queue.filter(q=>(queueFilter==="All"||q.status===queueFilter)&&inSite(asset(q.assetId))&&matches(asset(q.assetId).tag,asset(q.assetId).name));
- return '<div class="section-head"><div><h1>Tiger Update</h1><p>Review staged reference changes, then apply once to the working inventory.</p></div></div><div class="tabs">'+["All","Pending","Completed","Discarded"].map(s=>'<button class="btn '+(s===queueFilter?"active":"secondary")+'" data-action="queue-filter" data-id="'+s+'">'+s+'</button>').join("")+'</div><section class="panel">'+(list.length?list.map(q=>{const a=asset(q.assetId);return '<article class="record"><div class="record-top"><div><strong>'+h(a.tag)+" · "+h(a.name)+'</strong><small>'+h(time(q.at))+'</small></div>'+pill(q.status)+'</div>'+changes(q.changes)+(q.status==="Pending"?'<div class="actions">'+button("Discard","discard",q.id,"secondary")+button("Confirm & apply","apply",q.id,"primary")+'</div>':"")+'</article>';}).join(""):empty("No items. Stage a difference from Reconciliation."))+'</section>';
+ const list=state.queue.filter(q=>(queueFilter==="All"||q.status===queueFilter)&&comparisonVisible({local:asset(q.assetId)||q.baseline,reference:q.reference,kind:q.status}));
+ return '<div class="section-head"><div><h1>Tiger Update</h1><p>Apply verified reference corrections to the working inventory only. This is not an external approval or write-back.</p></div></div><div class="tabs">'+["All","Pending","Completed","Discarded"].map(s=>'<button class="btn '+(s===queueFilter?"active":"secondary")+'" data-action="queue-filter" data-id="'+s+'">'+s+'</button>').join("")+'</div><section class="panel">'+(list.length?list.map(q=>{
+ const r=asset(q.assetId)||q.baseline,d=M.differences(state).find(x=>x.assetId===q.assetId),stale=q.status==="Pending"&&(!d||d.signature!==q.signature);
+ return '<article class="record"><div class="record-top"><div><strong>'+h(r.tag+" · "+r.name)+'</strong><small>'+h(time(q.at))+'</small></div>'+pill(q.status)+'</div>'+changes(q.changes)+'<p class="note-text">Staging reason: '+h(q.reason)+'</p>'+(q.resolutionReason?'<p class="note-text">Decision: '+h(q.resolutionReason)+'</p><small>'+h(time(q.resolvedAt))+'</small>':"")+(stale?'<div class="callout">Stale comparison. Discard and review again.</div>':"")+(q.status==="Pending"?'<div class="actions">'+button("Discard","discard",q.id,"secondary")+(!stale?button("Verify & apply","apply",q.id,"primary"):"")+'</div>':"")+'</article>';
+ }).join(""):empty("No review items. Stage a matched difference from Reconciliation."))+'</section>';
+}
+function openReview(action,id){
+ const labels={stage:"Stage reference correction",apply:"Verify and apply reference correction",discard:"Discard staged correction","review-keep":"Keep operational reality","review-await":"Await official update","review-investigate":"Investigate difference"};
+ $("#create-title").textContent=labels[action];
+ $("#create-content").innerHTML='<form id="review-form" data-action="'+h(action)+'" data-id="'+h(id)+'"><p class="subtle">Record why this decision is appropriate. This demo does not contact managers or update AssetTiger.</p><label class="review-reason">Reason / evidence<textarea name="reason" required minlength="5" maxlength="500" rows="4" placeholder="Fictional verification or follow-up reason"></textarea></label>'+(action==="apply"?'<label class="verify-check"><input type="checkbox" name="verified" required> I verified these fictional values against the actual device and assignment.</label>':"")+'<p id="review-error" class="error" role="alert"></p><div class="actions">'+button("Cancel","close-create","","secondary")+'<button type="submit" class="btn primary">Record decision</button></div></form>';
+ $("#create-dialog").showModal();
 }
 function eventCard(e,includeAsset=false){const a=asset(e.assetId);return '<article class="event"><div class="record-top"><span class="pill '+(e.type==="Note"?"blue":"green")+'">'+h(e.type)+'</span><small>'+h(time(e.at))+'</small></div>'+(includeAsset?button(a.tag+" · "+a.name,"detail",a.id,"secondary"):"")+(e.session?'<strong class="session">'+h(e.session)+'</strong>':"")+'<p class="note-text">'+h(e.detail)+'</p>'+changes(e.changes)+'</article>'}
 function activityView(){const es=state.events.filter(e=>{const a=asset(e.assetId);return inSite(a)&&matches(a.tag,a.name,e.type,e.detail,e.session);});return '<div class="section-head"><div><h1>Activity Log</h1><p>Timestamped notes and automatically recorded field changes.</p></div></div><section class="panel">'+(es.length?es.map(e=>eventCard(e,true)).join(""):empty("No recorded activity."))+'</section>'}
@@ -98,9 +125,7 @@ document.addEventListener("click",e=>{
  case "create-staff":openCreate("staff");return;
  case "close-create":$("#create-dialog").close();return;
  case "close":selected=null;break;
- case "stage":M.stage(state,id);break;
- case "apply":if(!confirm("Apply these fictional reference values to the demo inventory?"))return;M.decide(state,id,true);break;
- case "discard":M.decide(state,id,false);break;
+ case "stage":case "apply":case "discard":case "review-keep":case "review-await":case "review-investigate":openReview(a,id);return;
  case "queue-filter":queueFilter=id;break;
  case "journal-filter":journalFilter=id;break;
  case "sample":if(confirm("Replace all temporary demo data with fictional samples?"))reset(true);return;
@@ -111,7 +136,17 @@ document.addEventListener("click",e=>{
  }catch(err){error=err.message;render()}
 });
 document.addEventListener("submit",e=>{
- if(!["edit-form","note-form","create-form"].includes(e.target.id))return;e.preventDefault();error="";
+ if(!["edit-form","note-form","create-form","review-form"].includes(e.target.id))return;e.preventDefault();error="";
+ if(e.target.id==="review-form"){
+   try{
+     const input=Object.fromEntries(new FormData(e.target)),action=e.target.dataset.action,id=e.target.dataset.id;
+     if(action==="stage")M.stage(state,id,input.reason);
+     else if(action==="apply"||action==="discard")M.decide(state,id,action==="apply",input.reason,input.verified==="on");
+     else M.review(state,id,{"review-keep":"Keep Reality","review-await":"Await Official Update","review-investigate":"Investigate"}[action],input.reason);
+     $("#create-dialog").close();render();
+   }catch(err){$("#review-error").textContent=err.message;}
+   return;
+ }
  if(e.target.id==="create-form"){
    try{
      const input=Object.fromEntries(new FormData(e.target));
