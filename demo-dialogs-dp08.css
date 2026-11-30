@@ -1,0 +1,64 @@
+/* DP-08 — consistent small dialogs, anchored actions and contextual feedback. */
+#create-dialog{width:min(610px,calc(100vw - 24px));max-height:calc(100dvh - 32px);overflow:hidden;padding:0;border:1px solid #e5e3eb;border-radius:18px;background:#fff;box-shadow:0 24px 80px #21182e25}
+#create-dialog .create-inner{padding:0;display:flex;flex-direction:column;min-height:0;max-height:calc(100dvh - 34px)}
+.modal-heading{display:flex;align-items:flex-start;gap:13px;padding:22px 24px 18px;border-bottom:1px solid #eeedf3;flex:none;background:#fff}
+.modal-heading-icon{display:grid;place-items:center;width:43px;height:43px;border-radius:12px;background:#fff0f3;color:#bb3152;flex:none}
+.modal-heading-icon svg{width:23px;height:23px}
+.modal-heading>div{min-width:0;flex:1}
+.modal-heading h2{margin:0 0 4px;line-height:1.25;font-size:1.35rem;overflow-wrap:anywhere}
+.modal-heading p{font-size:.82rem;color:var(--muted);line-height:1.45;margin:0}
+.modal-close{border:0;background:#f5f5f9;color:#626677;border-radius:9px;width:34px;height:34px;display:grid;place-items:center;flex:none;cursor:pointer}
+.modal-close:hover{background:#fff0f3;color:#b91f40}
+.modal-close svg{width:17px;height:17px}
+#create-content{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+#create-content form{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.modal-form-body{overflow-y:auto;overscroll-behavior:contain;min-height:0;padding:19px 24px 22px}
+.modal-form-body>.subtle:first-child{margin:0 0 16px;font-size:.79rem;line-height:1.6}
+.modal-form-body .form-grid{gap:15px}
+.modal-form-body>p.subtle:not(:first-child){margin:12px 0}
+#create-content .modal-form-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin:0;padding:14px 24px;background:#fff;border-top:1px solid #eeedf3;flex:none}
+.modal-form-actions .btn{min-height:40px}
+#create-dialog[data-kind=discard] .modal-heading-icon{background:#fff2e6;color:#985826}
+#create-dialog[data-kind=discard] .btn.primary{background:#a12c38;border-color:#a12c38}
+.modal-context{padding:13px;border:1px solid #e9e7ef;border-radius:12px;background:#faf9fc;margin:0 0 15px}
+.modal-context-title{display:flex;gap:10px;align-items:center;min-width:0}
+.modal-context-title .component-icon{width:35px;height:35px;border-radius:9px;flex:none}
+.modal-context-title>div{min-width:0;overflow-wrap:anywhere}
+.modal-context-title strong{font-size:.88rem;display:block}
+.modal-context-title small{font-size:.74rem;display:block;color:var(--muted)}
+.modal-diff{margin-top:11px;padding-top:10px;border-top:1px solid #e9e7ef}
+.modal-diff .diff,.modal-diff .diff-label{grid-template-columns:minmax(66px,.8fr) minmax(0,1fr) 18px minmax(0,1fr)}
+.modal-checks{margin:17px 0 0;padding:12px;border:1px solid #e7e3ec;border-radius:10px;background:#faf8fb;min-width:0}
+.modal-checks legend{font-size:.8rem;font-weight:700;color:#555969;padding:0 5px}
+.modal-checks .verify-check{margin:6px 0;align-items:flex-start}
+.modal-original{margin:0 0 15px;background:#f8f6fc;border-color:#e9e3f3;overflow-wrap:anywhere}
+.modal-original>small:first-child{display:block;margin:0 0 6px;color:#75609a;font-weight:650}
+.modal-original>strong{display:block}
+.modal-original p{white-space:pre-wrap;line-height:1.6}
+.action-feedback{position:relative;display:flex;align-items:center;gap:9px;padding:11px 13px;border:1px solid #d6e9de;border-radius:10px;background:#edf8f0;color:#31634b;font-size:.83rem;font-weight:600;line-height:1.5;animation:feedback-in 180ms ease both}
+.action-feedback[hidden]{display:none!important}
+.action-feedback::before{content:"✓";display:grid;place-items:center;width:21px;height:21px;border-radius:50%;background:#d8efdf;color:#32644b;font-weight:750;flex:none}
+.workspace-feedback{margin:0 0 15px}
+.detail-feedback{margin:10px 22px 0;flex:none}
+@keyframes feedback-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+#detail-content{min-height:0}
+#detail-content .detail-body{min-height:0}
+#detail .detail-header{flex:none}
+#detail .detail-tabs{flex-wrap:wrap}
+#detail .detail-tabs .btn{white-space:nowrap}
+#create-dialog :focus-visible,#detail :focus-visible{outline:2px solid #b91f40;outline-offset:3px}
+@media(max-width:640px){
+ #create-dialog{width:calc(100vw - 20px);max-height:calc(100dvh - 24px)}
+ #create-dialog .create-inner{max-height:calc(100dvh - 26px)}
+ .modal-heading{padding:16px 14px 13px;gap:9px}
+ .modal-heading-icon{width:36px;height:36px}
+ .modal-heading-icon svg{width:20px;height:20px}
+ .modal-heading h2{font-size:1.14rem}
+ .modal-heading p{font-size:.76rem}
+ .modal-form-body{padding:14px}
+ #create-content .modal-form-actions{padding:11px 14px}
+ .modal-diff .diff,.modal-diff .diff-label{grid-template-columns:minmax(54px,.7fr) minmax(0,1fr) 12px minmax(0,1fr);gap:5px}
+ .modal-diff .diff del,.modal-diff .diff strong{padding:6px;font-size:.75rem}
+ .detail-feedback{margin:8px 12px 0}
+}
+@media(prefers-reduced-motion:reduce){.action-feedback{animation:none}}
