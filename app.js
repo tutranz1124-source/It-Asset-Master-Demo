@@ -1,7 +1,7 @@
 "use strict";
 (() => {
 const M=DemoModel;
-let state=M.create(),view="assets",selected=null,query="",site="All sites",queueFilter="All",journalFilter="All",error="";
+let state=M.create(),view="assets",selected=null,query="",site="All sites",queueFilter="All",journalFilter="All",activityFilter="All",error="";
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const h=esc;
@@ -17,7 +17,7 @@ const empty=message=>'<div class="empty">'+h(message)+'</div>';
 const card=(label,n,detail)=>'<div class="metric"><span>'+h(label)+'</span><strong>'+h(n)+'</strong><small>'+h(detail)+'</small></div>';
 const table=(headers,rows)=>'<div class="table-wrap"><table><thead><tr>'+headers.map(x=>'<th scope="col">'+h(x)+'</th>').join("")+'</tr></thead><tbody>'+rows.join("")+'</tbody></table></div>';
 const row=cells=>'<tr>'+cells.map(x=>'<td>'+x+'</td>').join("")+'</tr>';
-const changes=cs=>cs.map(c=>'<div class="diff"><span>'+h(fieldLabel(c.field))+'</span><del>'+h(value(c.field,c.before))+'</del><b>→</b><strong>'+h(value(c.field,c.after))+'</strong></div>').join("");
+const changes=cs=>cs.map(c=>'<div class="diff"><span>'+h(fieldLabel(c.field))+'</span><del>'+h(c.beforeLabel??value(c.field,c.before))+'</del><b>→</b><strong>'+h(c.afterLabel??value(c.field,c.after))+'</strong></div>').join("");
 const matches=(...xs)=>xs.join(" ").toLowerCase().includes(query.toLowerCase().trim());
 const inSite=a=>Boolean(a)&&(site==="All sites"||a.site===site);
 const siteOptions=current=>["Demo Office A","Demo Office B"].map(s=>opt(s,s,current)).join("");
@@ -131,23 +131,62 @@ function openReview(action,id){
  $("#create-content").innerHTML='<form id="review-form" data-action="'+h(action)+'" data-id="'+h(id)+'"><p class="subtle">Record why this decision is appropriate. This demo does not contact managers or update AssetTiger.</p><label class="review-reason">Reason / evidence<textarea name="reason" required minlength="5" maxlength="500" rows="4" placeholder="Fictional verification or follow-up reason"></textarea></label>'+(action==="apply"?'<label class="verify-check"><input type="checkbox" name="verified" required> I verified these fictional values against the actual device and assignment.</label>'+proof:"")+'<p id="review-error" class="error" role="alert"></p><div class="actions">'+button("Cancel","close-create","","secondary")+'<button type="submit" class="btn primary">Record decision</button></div></form>';
  $("#create-dialog").showModal();
 }
-function eventCard(e,includeAsset=false){const a=asset(e.assetId);return '<article class="event"><div class="record-top"><span class="pill '+(e.type==="Note"?"blue":"green")+'">'+h(e.type)+'</span><small>'+h(time(e.at))+'</small></div>'+(includeAsset?button(a.tag+" · "+a.name,"detail",a.id,"secondary"):"")+(e.session?'<strong class="session">'+h(e.session)+'</strong>':"")+'<p class="note-text">'+h(e.detail)+'</p>'+(e.operation?'<small>'+h(e.operation)+'</small>':"")+(e.confirmed?.length?'<small>Confirmed: '+h(e.confirmed.map(k=>checkLabels[k]||k).join("; "))+'</small>':"")+changes(e.changes)+'</article>'}
-function activityView(){const es=state.events.filter(e=>{const a=asset(e.assetId);return inSite(a)&&matches(a.tag,a.name,e.type,e.detail,e.session);});return '<div class="section-head"><div><h1>Activity Log</h1><p>Timestamped notes and automatically recorded field changes.</p></div></div><section class="panel">'+(es.length?es.map(e=>eventCard(e,true)).join(""):empty("No recorded activity."))+'</section>'}
+function eventContexts(e){return [e.context,e.beforeContext,e.afterContext,e.recordedContext,e.comparison?.local,e.comparison?.reference].filter(Boolean);}
+function eventVisible(e){
+ const contexts=eventContexts(e);
+ return contexts.some(inSite)&&matches(e.type,e.detail,e.session,e.source,e.operation,...contexts.flatMap(c=>[c.tag,c.name,c.site,c.staffName,c.staffEmail]),...e.changes.flatMap(c=>[c.field,c.before,c.after,c.beforeLabel,c.afterLabel]));
+}
+const eventKind=e=>e.type==="Correction"?"Note":e.type;
+function eventCard(e,includeAsset=false){
+ const c=e.context||{},current=asset(e.assetId);
+ const title=[c.tag,c.name].filter(Boolean).join(" · ")||"Historical record";
+ const original=e.corrects?state.events.find(x=>x.id===e.corrects):null;
+ const contextLine=[c.site,c.staffName&&c.staffName!=="Unassigned"?"Assigned to "+c.staffName:"",c.staffRole].filter(Boolean).join(" · ");
+ return '<article class="event"><div class="record-top"><span class="pill '+(["Note","Correction"].includes(e.type)?"blue":e.type==="Review"?"amber":"green")+'">'+h(e.type)+'</span><small>'+h(time(e.at))+'</small></div>'+
+ (includeAsset?(current?button(title,"detail",current.id,"secondary"):'<strong>'+h(title)+'</strong>'):"")+
+ (e.scope?'<span class="journal-scope">'+h(e.scope==="Assignment"?"Assignment note":"Device note")+'</span>':"")+
+ (e.session?'<strong class="session">'+h(e.session)+'</strong>':"")+
+ (contextLine?'<small>At time of record: '+h(contextLine)+'</small>':"")+
+ '<p class="note-text">'+h(e.detail)+'</p>'+
+ (original?'<small>Correction to '+h(time(original.at))+' · original retained</small>':"")+
+ '<small>'+h(e.source+" · "+e.actor)+'</small>'+
+ (e.operation?'<small>'+h(e.operation)+'</small>':"")+
+ (e.confirmed?.length?'<small>Confirmed: '+h(e.confirmed.map(k=>checkLabels[k]||k).join("; "))+'</small>':"")+changes(e.changes)+
+ (!includeAsset&&current&&["Note","Correction"].includes(e.type)?'<div class="actions">'+button("Add correction","correct-note",e.id,"secondary")+'</div>':"")+'</article>';
+}
+function activityView(){
+ const es=state.events.filter(e=>eventVisible(e)&&(activityFilter==="All"||eventKind(e)===activityFilter));
+ return '<div class="section-head"><div><h1>Activity Log</h1><p>Recorded operations, journal entries and review decisions. Filter using the site at the time of the event.</p></div>'+button("Export audit","export-audit","","secondary")+'</div>'+
+ '<div class="tabs">'+["All","Note","Change","Created","Review","Staff"].map(k=>button(k==="Note"?"Notes":k==="Change"?"Changes":k,"activity-filter",k,k===activityFilter?"active":"secondary")).join("")+'</div><section class="panel">'+(es.length?es.map(e=>eventCard(e,true)).join(""):empty("No recorded activity in this view."))+'</section>';
+}
+function openCorrection(id){
+ const prior=state.events.find(e=>e.id===id&&e.assetId===selected&&["Note","Correction"].includes(e.type));
+ if(!prior)throw Error("Note not found for this device.");
+ $("#create-title").textContent="Add journal correction";
+ $("#create-content").innerHTML='<form id="correction-form" data-id="'+h(id)+'"><p class="subtle">Original note is retained. The correction inherits its original scope and assignment context.</p><div class="review-note"><strong>'+h(prior.session)+'</strong><small>'+h(time(prior.at))+'</small><p>'+h(prior.detail)+'</p></div><label class="review-reason">Correction<textarea name="detail" rows="4" required maxlength="1000"></textarea></label><p id="correction-error" class="error" role="alert"></p><div class="actions">'+button("Cancel","close-create","","secondary")+'<button class="btn primary" type="submit">Add correction</button></div></form>';
+ $("#create-dialog").showModal();
+}
+function exportAudit(){
+ const events=state.events.filter(e=>eventVisible(e)&&(activityFilter==="All"||eventKind(e)===activityFilter));
+ const report={demo:true,generatedAt:new Date().toISOString(),site,search:query,eventFilter:activityFilter,events};
+ const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));
+ const link=document.createElement("a");link.href=url;link.download="synthetic-audit-history.json";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 function fleetView(){const all=state.assets.filter(inSite);return '<div class="section-head"><div><h1>Fleet Intelligence</h1><p>Demo inventory distribution. No physical health measurements or confirmed service-life plans are supplied.</p></div></div><div class="metrics">'+card("Computers",all.filter(a=>["Laptop","Mac Computer","PC"].includes(a.category)).length,"Laptop, Mac and PC")+card("Monitors",all.filter(a=>a.category==="Monitor").length,"Display equipment")+card("Audio",all.filter(a=>a.category==="Audio Equipment").length,"Audio equipment")+card("Health","Unknown","No measurement evidence")+'</div><section class="panel"><div class="panel-head"><h2>Category distribution</h2></div>'+M.categories.map(c=>{const n=all.filter(a=>a.category===c).length;return '<div class="bar-row"><span>'+h(c)+'</span><div class="bar"><i style="width:'+(all.length?n/all.length*100:0)+'%"></i></div><strong>'+n+'</strong></div>';}).join("")+'<div class="callout">Lifecycle and health scoring are not simulated. The full internal system has additional evaluation and planning logic.</div></section>'}
 function renderDetail(){
  const dlg=$("#detail");if(!selected){if(dlg.open)dlg.close();return;}
  const a=asset(selected);if(!a){selected=null;if(dlg.open)dlg.close();return;}
  const s=state.staff.find(s=>s.id===a.staffId);
- const events=state.events.filter(e=>e.assetId===a.id&&(journalFilter==="All"||e.type===journalFilter));
+ const events=state.events.filter(e=>e.assetId===a.id&&(journalFilter==="All"||eventKind(e)===journalFilter));
  $("#detail-content").innerHTML='<div class="detail-title"><div><span class="mono">'+h(a.tag)+'</span><h2 id="detail-title">'+h(a.name)+'</h2>'+pill(a.status)+'</div>'+button("Close","close","","secondary")+'</div>'+
  '<section class="detail-box"><h3>Assignment & Workload</h3><div class="kv"><span>Assigned user</span><strong>'+h(staffName(a.staffId))+'</strong><span>Staff email</span><strong>'+h(s?.email||"—")+'</strong><span>Directory role</span><strong>'+h(s?.role||"Not assigned")+'</strong><span>Site</span><strong>'+h(a.site)+'</strong></div></section>'+
  '<section class="detail-box"><h3>Device information</h3><form id="edit-form"><div class="form-grid"><label>Device name<input name="name" required maxlength="100" value="'+h(a.name)+'"></label><label>Category<select name="category">'+M.categories.map(c=>opt(c,c,a.category)).join("")+'</select></label><label>Site<select name="site">'+["Demo Office A","Demo Office B"].map(c=>opt(c,c,a.site)).join("")+'</select></label><label>Assigned user<select name="staffId">'+opt("","Unassigned",a.staffId)+state.staff.map(s=>opt(s.id,s.name+" · "+s.site,a.staffId)).join("")+'</select></label><label>Status<select name="status">'+M.statuses.map(s=>opt(s,s,a.status)).join("")+'</select></label></div><p class="subtle">Confirm the physical site and custody before changing assignment or status.</p><div data-evidence></div><p id="edit-error" class="error" role="alert"></p><div class="actions"><button type="submit" class="btn primary">Save changes</button></div></form><small>Changes are automatically recorded in the Device Journal and Activity Log.</small></section>'+
  '<section class="detail-box"><h3>Device Health & Planning</h3><div class="kv"><span>RAM</span><strong>'+h(a.ram||"Not recorded")+'</strong><span>Storage</span><strong>'+h(a.storage||"Not recorded")+'</strong><span>Physical condition</span><strong>Unknown</strong><span>Service-life plan</span><strong>Not confirmed</strong></div></section>'+
- '<section class="detail-box"><h3>Device Journal</h3><form id="note-form"><label>Session<input name="session" placeholder="e.g. Monthly inspection" required maxlength="80"></label><label>Note<textarea name="detail" rows="3" required maxlength="1000" placeholder="Use fictional information only"></textarea></label><div class="actions"><button type="submit" class="btn primary">Add timestamped note</button></div></form><div class="tabs">'+["All","Note","Change","Created"].map(s=>button(s==="Note"?"Notes":s==="Change"?"Changes":s,"journal-filter",s,s===journalFilter?"active":"secondary")).join("")+'</div>'+(events.length?events.map(e=>eventCard(e)).join(""):empty("No journal entries."))+'</section><p id="detail-error" role="alert" class="error">'+h(error)+'</p>';
+ '<section class="detail-box"><h3>Device Journal</h3><p class="subtle">Notes record observations. Changes are logged automatically; assignment notes keep the original staff context.</p><form id="note-form"><label>Scope<select name="scope"><option>Device</option>'+(s?'<option>Assignment</option>':"")+'</select></label><label>Session<input name="session" placeholder="e.g. Monthly inspection" required maxlength="80"></label><label>Note<textarea name="detail" rows="3" required maxlength="1000" placeholder="Use fictional information only"></textarea></label><div class="actions"><button type="submit" class="btn primary">Add timestamped note</button></div></form><div class="tabs">'+["All","Note","Change","Created","Review"].map(s=>button(s==="Note"?"Notes":s==="Change"?"Changes":s,"journal-filter",s,s===journalFilter?"active":"secondary")).join("")+'</div>'+(events.length?events.map(e=>eventCard(e)).join(""):empty("No journal entries."))+'</section><p id="detail-error" role="alert" class="error">'+h(error)+'</p>';
  refreshEvidence($("#edit-form"));
  if(!dlg.open)dlg.showModal();
 }
-function reset(sample){state=M.create(sample);view="assets";selected=null;site="All sites";query="";queueFilter="All";journalFilter="All";render()}
+function reset(sample){state=M.create(sample);view="assets";selected=null;site="All sites";query="";queueFilter="All";journalFilter="All";activityFilter="All";render()}
 function exportSummary(){const report={demo:true,generatedAt:new Date().toISOString(),assets:state.assets.filter(inSite).map(a=>({tag:a.tag,device:a.name,category:a.category,status:a.status,site:a.site,assignedUser:staffName(a.staffId)}))};const blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="synthetic-asset-summary.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 document.addEventListener("click",e=>{
  const b=e.target.closest("button");if(!b)return;
@@ -164,6 +203,9 @@ document.addEventListener("click",e=>{
  case "stage":case "apply":case "discard":case "review-keep":case "review-await":case "review-investigate":openReview(a,id);return;
  case "queue-filter":queueFilter=id;break;
  case "journal-filter":journalFilter=id;break;
+ case "activity-filter":activityFilter=id;break;
+ case "correct-note":openCorrection(id);return;
+ case "export-audit":exportAudit();return;
  case "sample":if(confirm("Replace all temporary demo data with fictional samples?"))reset(true);return;
  case "empty":if(confirm("Clear all temporary demo records and notes?"))reset(false);return;
  case "export":exportSummary();return;
@@ -172,7 +214,12 @@ document.addEventListener("click",e=>{
  }catch(err){error=err.message;render()}
 });
 document.addEventListener("submit",e=>{
- if(!["edit-form","note-form","create-form","review-form"].includes(e.target.id))return;e.preventDefault();error="";
+ if(!["edit-form","note-form","create-form","review-form","correction-form"].includes(e.target.id))return;e.preventDefault();error="";
+ if(e.target.id==="correction-form"){
+   try{const data=Object.fromEntries(new FormData(e.target));M.correctNote(state,selected,e.target.dataset.id,data.detail);$("#create-dialog").close();journalFilter="Note";render();}
+   catch(err){$("#correction-error").textContent=err.message;}
+   return;
+ }
  if(e.target.id==="review-form"){
    try{
      const input=readEvidence(e.target),action=e.target.dataset.action,id=e.target.dataset.id;
@@ -192,7 +239,7 @@ document.addEventListener("submit",e=>{
    }catch(err){$("#create-error").textContent=err.message;}
    return;
  }
- try{const data=Object.fromEntries(new FormData(e.target));if(e.target.id==="edit-form")M.edit(state,selected,data,"Local edit",readEvidence(e.target));else M.note(state,selected,data.session,data.detail);render();}
+ try{const data=Object.fromEntries(new FormData(e.target));if(e.target.id==="edit-form")M.edit(state,selected,data,"Local edit",readEvidence(e.target));else {M.note(state,selected,data.session,data.detail,data.scope);journalFilter="Note";}render();}
  catch(err){error=err.message;$(e.target.id==="edit-form"?"#edit-error":"#detail-error").textContent=error;}
 });
 document.addEventListener("change",e=>{
