@@ -73,3 +73,7 @@ This is scoped alignment, not backend parity. A fictional directory-owned assign
 See [business rule alignment](BUSINESS_RULE_ALIGNMENT.md) for shared rules and intentional differences.
 
 BM-06 isolated assertions: 18 passed. No Windows or browser end-to-end validation was performed.
+
+## DP-01 — workspace refinement (V9)
+
+Compact navigation groups, site/search toolbar, inventory status/category filters and responsive inventory cards, collapsible discrepancy rows and a three-panel asset detail (Overview, Edit, Journal). Edit and journal drafts stay mounted when changing detail panels or journal filters. Notes are composed on demand. Demo reset controls are tucked away. Existing model, data authority, confirmation rules, history, and export semantics are unchanged. No additional dependencies or external assets.
