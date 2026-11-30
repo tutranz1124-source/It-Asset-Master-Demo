@@ -426,15 +426,45 @@ const DemoModel = (() => {
     const n=nextDemoNumber(state.assets,"DEMO-ASSET-","id");
     const initial={id:"DEMO-ASSET-"+n,tag:"DEMO-"+n,name:"",category:"Laptop",site:"Demo Office A",staffId:"",status:"Available",ram:"",storage:""};
     const a=normalize(state,initial,input);
+    const evidence=operationEvidence(initial,a,input,true);
     state.assets.push(a);
-    event(state,a.id,"Created","New demo asset registered",fields.map(field=>({field,before:"",after:a[field]})));
+    event(state,a.id,"Created",evidence.reason||"New demo asset registered",fields.map(field=>({field,before:"",after:a[field]})));
+    state.events[0].operation=evidence.operation;
+    state.events[0].confirmed=evidence.confirmed;
     return a;
   }
-  function edit(state,assetId,patch,source="Local edit") {
+  // A status label alone is not evidence of receipt, readiness or handover.
+  // Both manual edits and accepted reference corrections use these rules.
+  function requiredChecks(before,after,creating=false){
+    const checks=[];
+    const assigned=Boolean(after.staffId),wasAssigned=Boolean(before.staffId);
+    const changedPerson=before.staffId!==after.staffId;
+    if(!creating&&wasAssigned&&changedPerson)checks.push("recovered");
+    if(assigned&&(creating||changedPerson||before.status==="In Repair"&&after.status==="Checked Out"))checks.push("handover");
+    if(after.status==="Available"&&(creating||before.status!=="Available"))checks.push("ready");
+    if(!creating&&before.site!==after.site)checks.push("transfer");
+    if(after.status==="Retired"&&(creating||before.status!=="Retired"))checks.push("retirement");
+    if(!creating&&before.status==="Retired"&&after.status!=="Retired")checks.push("reactivation");
+    if(after.status==="In Repair"&&(creating||before.status!=="In Repair"))checks.push("repair");
+    return checks;
+  }
+  function operationEvidence(before,after,input,creating=false){
+    const checks=requiredChecks(before,after,creating);
+    const changed=fields.filter(k=>before[k]!==after[k]);
+    const sensitive=checks.length>0||!creating&&changed.some(k=>["staffId","status","site","category"].includes(k));
+    const reason=sensitive?rationale(input.reason):String(input.reason??"").trim().slice(0,500);
+    const confirmed=checks.filter(k=>input[k]===true);
+    if(confirmed.length!==checks.length)throw new Error("Confirm the required operational checks: "+checks.filter(k=>!confirmed.includes(k)).join(", ")+".");
+    return {reason,confirmed,operation:creating?"Registration":checks.length?checks.join(" / "):"Record correction"};
+  }
+  function edit(state,assetId,patch,source="Local edit",evidence={}){
     const a=get(state,assetId),n=normalize(state,a,patch);
     const changes=fields.filter(k=>a[k]!==n[k]).map(k=>({field:k,before:a[k],after:n[k]}));
     if(!changes.length)return false;
-    Object.assign(a,n);event(state,a.id,"Change",source,changes);
+    const proof=operationEvidence(a,n,evidence);
+    Object.assign(a,n);event(state,a.id,"Change",source+(proof.reason?": "+proof.reason:""),changes);
+    state.events[0].operation=proof.operation;
+    state.events[0].confirmed=proof.confirmed;
     return true;
   }
   function note(state,assetId,session,detail) {
@@ -491,7 +521,7 @@ const DemoModel = (() => {
     recordDecision(state,d,"Stage Reference",reason);
     return q;
   }
-  function decide(state,queueId,apply,reason,verified=false) {
+  function decide(state,queueId,apply,reason,verified=false,evidence={}) {
     const q=state.queue.find(x=>x.id===queueId);
     if(!q||q.status!=="Pending")throw new Error("Only pending items can be reviewed.");
     reason=rationale(reason);
@@ -503,9 +533,9 @@ const DemoModel = (() => {
     }
     if(!verified)throw new Error("Confirm that the fictional reference values were checked against reality.");
     if(!d||d.signature!==q.signature)throw new Error("Comparison changed since staging. Discard and review again.");
-    edit(state,q.assetId,Object.fromEntries(q.changes.map(c=>[c.field,c.after])),"Verified reference update: "+reason);
+    edit(state,q.assetId,Object.fromEntries(q.changes.map(c=>[c.field,c.after])),"Verified reference update",{...evidence,reason});
     q.status="Completed";q.resolutionReason=reason;q.resolvedAt=stamp();
     recordDecision(state,d,"Accepted Reference",reason);
   }
-  return {create,addStaff,addAsset,edit,note,differences,review,stage,decide,statuses,categories,fields};
+  return {create,addStaff,addAsset,edit,note,differences,review,stage,decide,requiredChecks,statuses,categories,fields};
 })();
