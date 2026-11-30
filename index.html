@@ -6,9 +6,9 @@
 <meta name="description" content="Interactive IT Asset Master portfolio demo using fictional records only.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>IT Asset Master — Interactive demo</title>
-<link rel="stylesheet" href="styles.css?v=6">
-<script src="model.js?v=6" defer></script>
-<script src="app.js?v=6" defer></script>
+<link rel="stylesheet" href="styles.css?v=7">
+<script src="model.js?v=7" defer></script>
+<script src="app.js?v=7" defer></script>
 </head>
 <body>
 <a class="skip" href="#workspace">Skip to workspace</a>
@@ -21,6 +21,7 @@
 <button data-view="queue"><span aria-hidden="true">✓</span>Tiger Update</button>
 <button data-view="activity"><span aria-hidden="true">≡</span>Activity Log</button>
 <button data-view="fleet"><span aria-hidden="true">▥</span>Fleet Intelligence</button>
+<button data-view="report"><span aria-hidden="true">▤</span>Operational Reporting</button>
 </nav><div class="sidebar-bottom"><strong>Demo environment</strong><p>No backend, external services or real records. All changes are temporary and reset on reload.</p><button class="btn secondary" data-action="sample">Reload sample data</button><button class="btn secondary" data-action="empty">Empty workspace</button></div></aside>
 <main><div class="banner" id="banner" role="status">Synthetic demo data</div><div class="toolbar"><label>Search<input id="search" type="search" placeholder="Asset, person, status…"></label><label>Site<select id="site"><option>All sites</option><option>Demo Office A</option><option>Demo Office B</option></select></label></div><p class="error" id="notice" role="alert"></p><div id="workspace" tabindex="-1"></div><noscript>This interactive demo requires JavaScript.</noscript><footer>Independent browser adaptation of a local IT asset management project. Do not enter actual staff or company information.</footer></main>
 </div>
