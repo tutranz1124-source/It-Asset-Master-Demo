@@ -47,3 +47,9 @@ See [local release gates](LOCAL_RELEASE_CHECKLIST.md). The web edition remains t
 A reference snapshot is explicitly distinguished from operating reality. Decisions are recorded against the two observed snapshots, with timestamps and reasons. A keep/await/investigate decision does not remove an actual discrepancy or mutate inventory. Pending corrections cannot be applied without explicit verification, a reason and unchanged comparison data. Both one-sided cases are visible; registration or disposal of unmatched assets is deliberately outside this demo's reconciliation actions. The sample has five matched differences plus two unmatched records (one each direction). The empty workspace has no reference snapshot, so absence is not misrepresented as a discrepancy. This is a demonstration, not a real approval system.
 
 BM-01 model assertions: 22 passed in isolated JavaScript evaluation. Browser UI and Windows runtime were not exercised.
+
+## BM-02 — operational assignment integrity (V5)
+
+The same model rules govern registration, manual edits and accepted reference corrections. Custody changes require confirmation of recovery from the previous holder and/or handover to the new holder. Availability requires a readiness confirmation; repair intake, site transfer, retirement and reactivation have explicit attestations and a reason. Category changes require a reason. Selecting a staff member never silently moves a device to that staff member's site. Repair may retain its assignee while the device is still with that person. Checks are illustrative operational attestations, not a live approval system. No actual evidence collection is implied. All actions remain temporary and fictional.
+
+BM-02 isolated model assertions: 28 passed. Browser and Windows runtime validation remain pending.
