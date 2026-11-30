@@ -353,7 +353,7 @@ footer { margin-top: 20px; font-size: .72rem; }
 }
 
 /* Workspace surfaces & motion */
-:root { --demo-ease: cubic-bezier(.2,.75,.25,1); --demo-fast: 140ms; --demo-motion: 230ms; font-size: 14px; }
+:root { --demo-ease: cubic-bezier(.2,.75,.25,1); --demo-fast: 140ms; --demo-motion: 220ms; --motion-page: 220ms; --motion-panel: 180ms; --motion-chart: 480ms; --motion-layout: 170ms; --motion-expand: 180ms; --motion-exit: 150ms; font-size: 14px; }
 body { color: var(--ink); line-height: 1.55; }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid #426dd0; outline-offset: 3px; }
 .topbar { height: 66px; padding: 12px 26px; }
@@ -451,10 +451,10 @@ dialog::backdrop { background: rgb(17 30 53 / 60%); }
 .note-compose { border-radius: 10px; }
 footer { color: #53647b; }
 @keyframes demo-enter {from { opacity: .55; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); }}
-@keyframes demo-dialog {from { opacity: .65; transform: translateY(9px) scale(.988); } to { opacity: 1; transform: translateY(0) scale(1); }}
-@keyframes demo-expand {from { opacity: .6; transform: translateY(-3px); } to { opacity: 1; transform: translateY(0); }}
+@keyframes demo-dialog {from { opacity: .82; transform: translateY(6px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); }}
+@keyframes demo-expand {from { opacity: .82; transform: translateY(-3px); } to { opacity: 1; transform: translateY(0); }}
 dialog[open] { animation: demo-dialog var(--demo-motion) var(--demo-ease) both; }
-.comparison-record[open] > .comparison-body { animation: demo-expand 160ms var(--demo-ease) both; }
+.comparison-record[open] > .comparison-body { animation: demo-expand var(--motion-expand) var(--demo-ease) both; }
 @media (hover:hover) and (pointer:fine) {
   .btn.primary:hover:not(:disabled) { box-shadow: 0 4px 12px #315fce35; }
   .link-button { text-underline-offset: 3px; }
@@ -1204,4 +1204,51 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { animation: none!important; transition: none!important; scroll-behavior: auto!important; }
+}
+
+/* DP-11 — motion tokens, native dialog transitions and contextual micro-interactions.
+   Modern discrete transitions are progressive enhancement; native close remains synchronous. */
+@keyframes backdrop-in {from {opacity:0} to {opacity:1}}
+dialog[open]::backdrop{animation:backdrop-in var(--demo-motion) var(--demo-ease) both}
+@supports (transition-behavior:allow-discrete) and (overlay:auto) {
+  dialog {
+    opacity:0;
+    transform:translateY(5px) scale(.99);
+    transition:opacity var(--motion-exit) ease,transform var(--motion-exit) var(--demo-ease),
+      display var(--motion-exit) allow-discrete,overlay var(--motion-exit) allow-discrete;
+  }
+  dialog:not([open]){pointer-events:none}
+  dialog[open]{
+    animation:none;
+    opacity:1;
+    transform:translateY(0) scale(1);
+    transition-duration:var(--demo-motion);
+  }
+  dialog::backdrop{
+    opacity:0;
+    transition:opacity var(--motion-exit) ease,display var(--motion-exit) allow-discrete,overlay var(--motion-exit) allow-discrete;
+  }
+  dialog:not([open])::backdrop{pointer-events:none}
+  dialog[open]::backdrop{animation:none;opacity:1;transition-duration:var(--demo-motion)}
+  @starting-style {
+    dialog[open]{opacity:0;transform:translateY(6px) scale(.99)}
+    dialog[open]::backdrop{opacity:0}
+  }
+}
+.event-meta[open]>:not(summary),.review-history[open]>:not(summary),.note-compose[open]>form{
+  animation:demo-expand var(--motion-expand) var(--demo-ease) both;
+}
+@media (hover:hover) and (pointer:fine) {
+  .asset-card,.people-card{transition:border-color var(--demo-fast),box-shadow var(--motion-panel),transform var(--motion-panel) var(--demo-ease)}
+  .asset-card:hover,.people-card:hover{transform:translateY(-2px)}
+  .asset-card:focus-within,.people-card:focus-within{border-color:#e5bdca}
+  .asset-open span,.people-device .arrow,.home-arrow{transition:transform var(--demo-fast) var(--demo-ease)}
+  .asset-open:hover span,.people-device:hover .arrow,.home-link:hover .home-arrow{transform:translateX(2px)}
+}
+.btn:active:not(:disabled),.people-device:active,.home-link:active{transform:scale(.985)}
+@media (prefers-reduced-motion:reduce) {
+  *, *::before, *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  .asset-card:hover,.people-card:hover,.btn:active:not(:disabled),.people-device:active,.home-link:active,
+  .asset-open:hover span,.people-device:hover .arrow,.home-link:hover .home-arrow{transform:none}
+  dialog[open]{opacity:1;transform:none}
 }
