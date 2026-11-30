@@ -41,6 +41,7 @@
       const selected = document.querySelector('[data-view][aria-current="page"]');
       if (selected?.dataset.view !== next.view) return;
       animate(document.getElementById("workspace"), entrance, 230);
+      if (next.view === "overview") animateOverview(false);
       if (next.view === "fleet") {
         document.querySelectorAll("#workspace .bar i").forEach(bar =>
           animate(bar, [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], 550));
@@ -50,4 +51,12 @@
       if (current?.dataset.detailPanel === next.tab) animate(current, entrance, 180);
     }
   });
+  function animateOverview(enter) {
+    const hero = document.querySelector(".home-hero");
+    if (!hero) return;
+    if (enter) animate(hero, entrance, 230);
+    document.querySelectorAll(".home-segment").forEach(segment =>
+      animate(segment, [{ transform: "scaleX(.05)" }, { transform: "scaleX(1)" }], 420));
+  }
+  animateOverview(true);
 })();
