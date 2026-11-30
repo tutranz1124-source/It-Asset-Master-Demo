@@ -6,9 +6,9 @@
 <meta name="description" content="Interactive IT Asset Master portfolio demo using fictional records only.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>IT Asset Master — Interactive demo</title>
-<link rel="stylesheet" href="styles.css">
-<script src="model.js" defer></script>
-<script src="app.js" defer></script>
+<link rel="stylesheet" href="styles.css?v=2">
+<script src="model.js?v=2" defer></script>
+<script src="app.js?v=2" defer></script>
 </head>
 <body>
 <a class="skip" href="#workspace">Skip to workspace</a>
@@ -24,5 +24,6 @@
 </nav><div class="sidebar-bottom"><strong>Demo environment</strong><p>No backend, external services or real records. All changes are temporary and reset on reload.</p><button class="btn secondary" data-action="sample">Reload sample data</button><button class="btn secondary" data-action="empty">Empty workspace</button></div></aside>
 <main><div class="banner" id="banner" role="status">Synthetic demo data</div><div class="toolbar"><label>Search<input id="search" type="search" placeholder="Asset, person, status…"></label><label>Site<select id="site"><option>All sites</option><option>Demo Office A</option><option>Demo Office B</option></select></label></div><p class="error" id="notice" role="alert"></p><div id="workspace" tabindex="-1"></div><noscript>This interactive demo requires JavaScript.</noscript><footer>Independent browser adaptation of a local IT asset management project. Do not enter actual staff or company information.</footer></main>
 </div>
+<dialog id="create-dialog" aria-labelledby="create-title"><div class="create-inner"><h2 id="create-title"></h2><div id="create-content"></div></div></dialog>
 <dialog id="detail" aria-labelledby="detail-title"><div id="detail-content"></div></dialog>
 </body></html>
