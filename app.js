@@ -19,7 +19,28 @@ const table=(headers,rows)=>'<div class="table-wrap"><table><thead><tr>'+headers
 const row=cells=>'<tr>'+cells.map(x=>'<td>'+x+'</td>').join("")+'</tr>';
 const changes=cs=>cs.map(c=>'<div class="diff"><span>'+h(fieldLabel(c.field))+'</span><del>'+h(value(c.field,c.before))+'</del><b>→</b><strong>'+h(value(c.field,c.after))+'</strong></div>').join("");
 const matches=(...xs)=>xs.join(" ").toLowerCase().includes(query.toLowerCase().trim());
-const inSite=a=>site==="All sites"||a.site===site;
+const inSite=a=>Boolean(a)&&(site==="All sites"||a.site===site);
+const siteOptions=current=>["Demo Office A","Demo Office B"].map(s=>opt(s,s,current)).join("");
+function openCreate(kind){
+ const dlg=$("#create-dialog"),current=site==="All sites"?"Demo Office A":site;
+ const isAsset=kind==="asset";
+ $("#create-title").textContent=isAsset?"Register new asset":"Add fictional staff profile";
+ $("#create-content").innerHTML='<form id="create-form" data-kind="'+kind+'"><p class="subtle">Demo only. Identifiers and email addresses are generated automatically. Do not enter real employee or device information.</p><div class="form-grid">'+
+ (isAsset?'<label>Device name<input name="name" required maxlength="100" placeholder="Demo laptop"></label><label>Category<select name="category">'+M.categories.map(c=>opt(c,c,"Laptop")).join("")+'</select></label>':'<label>Fictional name<input name="name" required maxlength="80" placeholder="Demo Person"></label><label>Role<input name="role" required maxlength="80" placeholder="Designer"></label>')+
+ '<label>Site<select name="site">'+siteOptions(current)+'</select></label>'+
+ (isAsset?'<label>Assigned user<select name="staffId">'+opt("","Unassigned","")+state.staff.map(s=>opt(s.id,s.name+" · "+s.site,"")).join("")+'</select></label><label>Status<select name="status">'+M.statuses.map(s=>opt(s,s,"Available")).join("")+'</select></label>':'')+
+ '</div><p id="create-error" class="error" role="alert"></p><div class="actions">'+button("Cancel","close-create","","secondary")+'<button class="btn primary" type="submit">'+(isAsset?"Register asset":"Create staff profile")+'</button></div></form>';
+ dlg.showModal();
+}
+function syncAssignment(form,changed){
+ const person=form.elements.staffId,status=form.elements.status,location=form.elements.site;
+ if(!person||!status||!location)return;
+ if(changed==="staffId"&&person.value){
+   const member=state.staff.find(s=>s.id===person.value);
+   if(member){location.value=member.site;if(status.value==="Available"||status.value==="Retired")status.value="Checked Out";}
+ }else if(changed==="staffId"&&!person.value&&status.value==="Checked Out")status.value="Available";
+ else if(changed==="status"&&(status.value==="Available"||status.value==="Retired"))person.value="";
+}
 function render(){
  $("#banner").textContent=state.assets.length?"Synthetic demo data • no production records":"Empty demo workspace • load fictional sample data";
  document.querySelectorAll("[data-view]").forEach(b=>{const active=b.dataset.view===view;b.setAttribute("aria-current",active?"page":"false");});
@@ -30,14 +51,14 @@ function render(){
 }
 function assetsView(){
  const all=state.assets.filter(inSite),shown=all.filter(a=>matches(a.tag,a.name,a.category,a.site,a.status,staffName(a.staffId)));
- return '<div class="section-head"><div><h1>Asset Master</h1><p>Working inventory, linked staff and device history in one place.</p></div>'+button("Export summary","export","","secondary")+'</div>'+
+ return '<div class="section-head"><div><h1>Asset Master</h1><p>Working inventory, linked staff and device history in one place.</p></div>'+'<div class="actions head-actions">'+button("Register asset","create-asset","","primary")+button("Export summary","export","","secondary")+'</div>'+'</div>'+
  '<div class="metrics">'+card("Total assets",all.length,"Current site selection")+card("Checked out",all.filter(a=>a.status==="Checked Out").length,"Assigned devices")+card("Available",all.filter(a=>a.status==="Available").length,"Ready for allocation")+card("In repair",all.filter(a=>a.status==="In Repair").length,"Requires attention")+'</div>'+
  '<section class="panel"><div class="panel-head"><h2>Asset inventory</h2><span class="subtle">'+shown.length+' / '+all.length+' devices</span></div>'+
- (shown.length?table(["Asset tag","Device","Category","Assigned user","Site","Status",""],shown.map(a=>row(['<span class="mono">'+h(a.tag)+'</span>','<strong>'+h(a.name)+'</strong>',h(a.category),h(staffName(a.staffId)),h(a.site),pill(a.status),button("Details","detail",a.id,"secondary")]))):empty("No assets in this view. Load sample data or change filters."))+'</section>';
+ (shown.length?table(["Asset tag","Device","Category","Assigned user","Site","Status",""],shown.map(a=>row(['<span class="mono">'+h(a.tag)+'</span>','<strong>'+h(a.name)+'</strong>',h(a.category),h(staffName(a.staffId)),h(a.site),pill(a.status),button("Details","detail",a.id,"secondary")]))):empty("No assets in this view. Register a fictional device, load sample data or change filters."))+'</section>';
 }
 function staffView(){
  const shown=state.staff.filter(s=>inSite(s)&&matches(s.name,s.email,s.role,s.site));
- return '<div class="section-head"><div><h1>Staff Directory</h1><p>Find a person and inspect their linked devices without changing tabs.</p></div></div><section class="panel">'+(shown.length?table(["Staff member","Role","Site","Assigned assets"],shown.map(s=>row(['<strong>'+h(s.name)+'</strong><small>'+h(s.email)+'</small>',h(s.role),h(s.site),state.assets.filter(a=>a.staffId===s.id).map(a=>button(a.tag+" · "+a.name,"detail",a.id,"secondary")).join(" ")||"None"]))):empty("No staff profiles in this view."))+'</section>';
+ return '<div class="section-head"><div><h1>Staff Directory</h1><p>Find a person and inspect their linked devices without changing tabs.</p></div>'+button("Add staff","create-staff","","primary")+'</div><section class="panel">'+(shown.length?table(["Staff member","Role","Site","Assigned assets"],shown.map(s=>row(['<strong>'+h(s.name)+'</strong><small>'+h(s.email)+'</small>',h(s.role),h(s.site),state.assets.filter(a=>a.staffId===s.id).map(a=>button(a.tag+" · "+a.name,"detail",a.id,"secondary")).join(" ")||"None"]))):empty("No staff profiles in this view."))+'</section>';
 }
 function reconcileView(){
  const ds=M.differences(state).filter(d=>{const a=asset(d.assetId);return inSite(a)&&matches(a.tag,a.name,staffName(a.staffId));});
@@ -60,7 +81,7 @@ function renderDetail(){
  '<section class="detail-box"><h3>Assignment & Workload</h3><div class="kv"><span>Assigned user</span><strong>'+h(staffName(a.staffId))+'</strong><span>Staff email</span><strong>'+h(s?.email||"—")+'</strong><span>Directory role</span><strong>'+h(s?.role||"Not assigned")+'</strong><span>Site</span><strong>'+h(a.site)+'</strong></div></section>'+
  '<section class="detail-box"><h3>Device information</h3><form id="edit-form"><div class="form-grid"><label>Device name<input name="name" required maxlength="100" value="'+h(a.name)+'"></label><label>Category<select name="category">'+M.categories.map(c=>opt(c,c,a.category)).join("")+'</select></label><label>Site<select name="site">'+["Demo Office A","Demo Office B"].map(c=>opt(c,c,a.site)).join("")+'</select></label><label>Assigned user<select name="staffId">'+opt("","Unassigned",a.staffId)+state.staff.map(s=>opt(s.id,s.name+" · "+s.site,a.staffId)).join("")+'</select></label><label>Status<select name="status">'+M.statuses.map(s=>opt(s,s,a.status)).join("")+'</select></label></div><div class="actions"><button type="submit" class="btn primary">Save changes</button></div></form><small>Changes are automatically recorded in the Device Journal and Activity Log.</small></section>'+
  '<section class="detail-box"><h3>Device Health & Planning</h3><div class="kv"><span>RAM</span><strong>'+h(a.ram||"Not recorded")+'</strong><span>Storage</span><strong>'+h(a.storage||"Not recorded")+'</strong><span>Physical condition</span><strong>Unknown</strong><span>Service-life plan</span><strong>Not confirmed</strong></div></section>'+
- '<section class="detail-box"><h3>Device Journal</h3><form id="note-form"><label>Session<input name="session" placeholder="e.g. Monthly inspection" required maxlength="80"></label><label>Note<textarea name="detail" rows="3" required maxlength="1000" placeholder="Use fictional information only"></textarea></label><div class="actions"><button type="submit" class="btn primary">Add timestamped note</button></div></form><div class="tabs">'+["All","Note","Change"].map(s=>button(s==="Note"?"Notes":s==="Change"?"Changes":s,"journal-filter",s,s===journalFilter?"active":"secondary")).join("")+'</div>'+(events.length?events.map(e=>eventCard(e)).join(""):empty("No journal entries."))+'</section><p id="detail-error" role="alert" class="error">'+h(error)+'</p>';
+ '<section class="detail-box"><h3>Device Journal</h3><form id="note-form"><label>Session<input name="session" placeholder="e.g. Monthly inspection" required maxlength="80"></label><label>Note<textarea name="detail" rows="3" required maxlength="1000" placeholder="Use fictional information only"></textarea></label><div class="actions"><button type="submit" class="btn primary">Add timestamped note</button></div></form><div class="tabs">'+["All","Note","Change","Created"].map(s=>button(s==="Note"?"Notes":s==="Change"?"Changes":s,"journal-filter",s,s===journalFilter?"active":"secondary")).join("")+'</div>'+(events.length?events.map(e=>eventCard(e)).join(""):empty("No journal entries."))+'</section><p id="detail-error" role="alert" class="error">'+h(error)+'</p>';
  if(!dlg.open)dlg.showModal();
 }
 function reset(sample){state=M.create(sample);view="assets";selected=null;site="All sites";query="";queueFilter="All";journalFilter="All";render()}
@@ -73,23 +94,39 @@ document.addEventListener("click",e=>{
  if(b.dataset.view){view=b.dataset.view;query="";render();return;}
  switch(a){
  case "detail":selected=id;journalFilter="All";break;
+ case "create-asset":openCreate("asset");return;
+ case "create-staff":openCreate("staff");return;
+ case "close-create":$("#create-dialog").close();return;
  case "close":selected=null;break;
  case "stage":M.stage(state,id);break;
  case "apply":if(!confirm("Apply these fictional reference values to the demo inventory?"))return;M.decide(state,id,true);break;
  case "discard":M.decide(state,id,false);break;
  case "queue-filter":queueFilter=id;break;
  case "journal-filter":journalFilter=id;break;
- case "sample":reset(true);return;
- case "empty":reset(false);return;
+ case "sample":if(confirm("Replace all temporary demo data with fictional samples?"))reset(true);return;
+ case "empty":if(confirm("Clear all temporary demo records and notes?"))reset(false);return;
  case "export":exportSummary();return;
  default:return;
  }render();
  }catch(err){error=err.message;render()}
 });
 document.addEventListener("submit",e=>{
- if(!["edit-form","note-form"].includes(e.target.id))return;e.preventDefault();error="";
+ if(!["edit-form","note-form","create-form"].includes(e.target.id))return;e.preventDefault();error="";
+ if(e.target.id==="create-form"){
+   try{
+     const input=Object.fromEntries(new FormData(e.target));
+     const isAsset=e.target.dataset.kind==="asset";
+     if(isAsset)M.addAsset(state,input);else M.addStaff(state,input);
+     $("#create-dialog").close();query="";site=input.site;render();
+   }catch(err){$("#create-error").textContent=err.message;}
+   return;
+ }
  try{const data=Object.fromEntries(new FormData(e.target));if(e.target.id==="edit-form")M.edit(state,selected,data);else M.note(state,selected,data.session,data.detail);render();}
  catch(err){error=err.message;$("#detail-error").textContent=error;}
+});
+document.addEventListener("change",e=>{
+ const form=e.target.closest("form");
+ if(form&&["edit-form","create-form"].includes(form.id))syncAssignment(form,e.target.name);
 });
 $("#search").addEventListener("input",e=>{query=e.target.value;$("#workspace").innerHTML=({assets:assetsView,staff:staffView,reconcile:reconcileView,queue:queueView,activity:activityView,fleet:fleetView}[view])()});
 $("#site").addEventListener("change",e=>{site=e.target.value;render()});
