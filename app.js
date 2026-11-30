@@ -2,6 +2,7 @@
 (() => {
 const M=DemoModel;
 let inventoryLayout="cards";
+let detailOpener=null,createOpener=null,feedbackTimer=null,detailFeedbackTimer=null;
 let reportSnapshot=null,assetStatus="All",assetCategory="All",reconcileKind="All",detailTab="overview";
 let state=M.create(),view="overview",selected=null,query="",site="All sites",queueFilter="All",journalFilter="All",activityFilter="All",error="";
 const $=s=>document.querySelector(s);
@@ -30,17 +31,73 @@ const changes=cs=>cs.map(c=>'<div class="diff"><span>'+h(fieldLabel(c.field))+'<
 const matches=(...xs)=>xs.join(" ").toLowerCase().includes(query.toLowerCase().trim());
 const inSite=a=>Boolean(a)&&(site==="All sites"||a.site===site);
 const siteOptions=current=>["Demo Office A","Demo Office B"].map(s=>opt(s,s,current)).join("");
+// Native dialogs retain their focus trap and Escape behavior. Restore focus after any redraw.
+function rememberFocus(){
+ const el=document.activeElement;
+ return {el,action:el?.dataset?.action,id:el?.dataset?.id,view:el?.dataset?.view};
+}
+function restoreFocus(saved,fallback){
+ if(saved?.el?.isConnected&&saved.el.getClientRects().length){saved.el.focus({preventScroll:true});return;}
+ const target=[...document.querySelectorAll("button[data-action],button[data-view]")].find(b=>b.getClientRects().length&&((saved?.action&&b.dataset.action===saved.action&&b.dataset.id===saved.id)||(saved?.view&&b.dataset.view===saved.view)));
+ (target||fallback)?.focus({preventScroll:true});
+}
+function showFeedback(message){
+ const detail=$("#detail"),inside=detail.open;
+ const node=$(inside?"#detail-feedback":"#feedback");
+ if(!node)return;
+ if(inside){clearTimeout(detailFeedbackTimer);}else{clearTimeout(feedbackTimer);}
+ node.textContent=message;node.hidden=false;
+ const timer=setTimeout(()=>{node.hidden=true;node.textContent="";},6500);
+ if(inside)detailFeedbackTimer=timer;else feedbackTimer=timer;
+}
+function presentCreate(kind,subtitle){
+ const dlg=$("#create-dialog"),form=$("#create-content form");
+ createOpener=rememberFocus();
+ dlg.dataset.kind=kind;
+ $("#create-subtitle").textContent=subtitle;
+ const actions=form.querySelector(".actions");
+ const body=document.createElement("div");body.className="modal-form-body";
+ for(const child of [...form.children])if(child!==actions)body.append(child);
+ form.insertBefore(body,actions);
+ actions.classList.add("modal-form-actions");
+ dlg.showModal();
+ body.scrollTop=0;
+ (body.querySelector("input:not([type=checkbox]),textarea,select")||$("#create-title")).focus({preventScroll:true});
+}
+// Preserve the other mounted editor after a successful mutation, without carrying
+// confirmation evidence across changes to the device's operational baseline.
+function captureDraft(formId){
+ const form=document.getElementById(formId);if(!form)return null;
+ return {values:[...form.elements].filter(el=>el.name&&el.type!=="submit").map(el=>({name:el.name,value:el.value,checked:el.type==="checkbox"?el.checked:null})),open:form.closest("details")?.open};
+}
+function restoreDraft(formId,draft,{assignmentChanged=false}={}){
+ const form=document.getElementById(formId);if(!form||!draft)return;
+ function setField(entry){
+  const el=form.elements.namedItem(entry.name);if(!el)return;
+  if(el.type==="checkbox"){el.checked=Boolean(entry.checked);return;}
+  if(el.tagName==="SELECT"&&![...el.options].some(o=>o.value===entry.value))return;
+  el.value=entry.value;
+ }
+ draft.values.filter(x=>x.checked===null&&x.name!=="reason").forEach(setField);
+ if(formId==="edit-form"){refreshEvidence(form);draft.values.filter(x=>x.name==="reason"||x.checked!==null).forEach(setField);}
+ if(formId==="note-form"&&assignmentChanged&&draft.values.some(x=>x.name==="scope"&&x.value==="Assignment")){
+  const scope=form.elements.namedItem("scope");
+  const option=document.createElement("option");option.value="";option.textContent="Choose scope again";scope.prepend(option);scope.value="";
+  $("#detail-error").textContent="Assignment context changed. Choose the note scope again before saving.";
+ }
+ const details=form.closest("details");if(details)details.open=Boolean(draft.open);
+}
 function openCreate(kind){
- const dlg=$("#create-dialog"),current=site==="All sites"?"Demo Office A":site;
+ const current=site==="All sites"?"Demo Office A":site;
  const isAsset=kind==="asset";
- $("#create-title").textContent=isAsset?"Register new asset":"Add fictional staff profile";
+ $("#create-title").textContent=isAsset?"Add a device":"Add a person";
  $("#create-content").innerHTML='<form id="create-form" data-kind="'+kind+'"><p class="subtle">Demo only. Identifiers and email addresses are generated automatically. Do not enter real employee or device information.</p><div class="form-grid">'+
  (isAsset?'<label>Device name<input name="name" required maxlength="100" placeholder="Demo laptop"></label><label>Category<select name="category">'+M.categories.map(c=>opt(c,c,"Laptop")).join("")+'</select></label>':'<label>Fictional name<input name="name" required maxlength="80" placeholder="Demo Person"></label><label>Role<input name="role" required maxlength="80" placeholder="Designer"></label>')+
  '<label>Site<select name="site">'+siteOptions(current)+'</select></label>'+
  (isAsset?'<label>Assigned user<select name="staffId">'+opt("","Unassigned","")+state.staff.map(s=>opt(s.id,s.name+" · "+s.site,"")).join("")+'</select></label><label>Status<select name="status">'+M.statuses.map(s=>opt(s,s,"Available")).join("")+'</select></label>':'')+
  '</div>'+(isAsset?'<p class="subtle">Select the actual device site. Assigning a person does not move the device.</p><div data-evidence></div>':"")+'<p id="create-error" class="error" role="alert"></p><div class="actions">'+button("Cancel","close-create","","secondary")+'<button class="btn primary" type="submit">'+(isAsset?"Register asset":"Create staff profile")+'</button></div></form>';
  if(isAsset)refreshEvidence($("#create-form"));
- dlg.showModal();
+ presentCreate(isAsset?"device":"person",isAsset?"Set up a fictional device in your inventory.":"Create a fictional staff profile.");
 }
 const checkLabels={
  recovered:"Previous holder returned the device / custody was verified",
@@ -171,11 +228,16 @@ function queueView(){
 function openReview(action,id){
  const labels={stage:"Stage reference correction",apply:"Verify and apply reference correction",discard:"Discard staged correction","review-keep":"Keep operational reality","review-await":"Await official update","review-investigate":"Investigate difference"};
  $("#create-title").textContent=labels[action];
- const queued=action==="apply"?state.queue.find(q=>q.id===id):null;
+ const queued=["apply","discard"].includes(action)?state.queue.find(q=>q.id===id):null;
  const current=queued?asset(queued.assetId):null;
- const proof=current?evidenceFields(current,{...current,...Object.fromEntries(queued.changes.map(c=>[c.field,c.after]))},false,false):"";
- $("#create-content").innerHTML='<form id="review-form" data-action="'+h(action)+'" data-id="'+h(id)+'"><p class="subtle">Record why this decision is appropriate. This demo does not contact managers or update AssetTiger.</p><label class="review-reason">Reason / evidence<textarea name="reason" required minlength="5" maxlength="500" rows="4" placeholder="Fictional verification or follow-up reason"></textarea></label>'+(action==="apply"?'<label class="verify-check"><input type="checkbox" name="verified" required> I verified these fictional values against the actual device and assignment.</label>'+proof:"")+'<p id="review-error" class="error" role="alert"></p><div class="actions">'+button("Cancel","close-create","","secondary")+'<button type="submit" class="btn primary">Record decision</button></div></form>';
- $("#create-dialog").showModal();
+ const proof=action==="apply"&&current?evidenceFields(current,{...current,...Object.fromEntries(queued.changes.map(c=>[c.field,c.after]))},false,false):"";
+ const difference=queued?null:M.differences(state).find(d=>d.assetId===id);
+ const record=current||queued?.baseline||difference?.local||difference?.reference;
+ const previewChanges=queued?.changes||difference?.changes||[];
+ const preview=record?'<section class="modal-context"><div class="modal-context-title"><span class="component-icon">'+uiIcon("compare")+'</span><div><strong>'+h(record.name)+'</strong><small>'+h(record.tag)+'</small></div></div>'+(previewChanges.length?'<div class="modal-diff"><div class="diff-label"><span>Field</span><span>Your inventory</span><span></span><span>Reference</span></div>'+changes(previewChanges)+'</div>':"")+'</section>':"";
+ const submitLabel=({stage:"Stage correction",apply:"Verify & apply",discard:"Discard correction","review-keep":"Keep reality","review-await":"Record follow-up","review-investigate":"Record investigation"})[action];
+ $("#create-content").innerHTML='<form id="review-form" data-action="'+h(action)+'" data-id="'+h(id)+'"><p class="subtle">Record why this decision is appropriate. This demo does not contact managers or update AssetTiger.</p>'+preview+'<label class="review-reason">Reason / evidence<textarea name="reason" required minlength="5" maxlength="500" rows="4" placeholder="Fictional verification or follow-up reason"></textarea></label>'+(action==="apply"?'<fieldset class="modal-checks"><legend>Required verification</legend><label class="verify-check"><input type="checkbox" name="verified" required> I verified these fictional values against the actual device and assignment.</label>'+proof+'</fieldset>':"")+'<p id="review-error" class="error" role="alert"></p><div class="actions">'+button("Cancel","close-create","","secondary")+'<button type="submit" class="btn primary">'+h(submitLabel)+'</button></div></form>';
+ presentCreate(action==="discard"?"discard":"review","Review the record and explain your decision.");
 }
 function eventContexts(e){return [e.context,e.beforeContext,e.afterContext,e.recordedContext,e.comparison?.local,e.comparison?.reference].filter(Boolean);}
 function eventVisible(e){
@@ -215,8 +277,8 @@ function openCorrection(id){
  const prior=state.events.find(e=>e.id===id&&e.assetId===selected&&["Note","Correction"].includes(e.type));
  if(!prior)throw Error("Note not found for this device.");
  $("#create-title").textContent="Add journal correction";
- $("#create-content").innerHTML='<form id="correction-form" data-id="'+h(id)+'"><p class="subtle">Original note is retained. The correction inherits its original scope and assignment context.</p><div class="review-note"><strong>'+h(prior.session)+'</strong><small>'+h(time(prior.at))+'</small><p>'+h(prior.detail)+'</p></div><label class="review-reason">Correction<textarea name="detail" rows="4" required maxlength="1000"></textarea></label><p id="correction-error" class="error" role="alert"></p><div class="actions">'+button("Cancel","close-create","","secondary")+'<button class="btn primary" type="submit">Add correction</button></div></form>';
- $("#create-dialog").showModal();
+ $("#create-content").innerHTML='<form id="correction-form" data-id="'+h(id)+'"><p class="subtle">Original note is retained. The correction inherits its original scope and assignment context.</p><div class="review-note modal-original"><small>Original record · retained</small><strong>'+h(prior.session)+'</strong><small>'+h(time(prior.at))+'</small><p>'+h(prior.detail)+'</p></div><label class="review-reason">Correction<textarea name="detail" rows="4" required maxlength="1000"></textarea></label><p id="correction-error" class="error" role="alert"></p><div class="actions">'+button("Cancel","close-create","","secondary")+'<button class="btn primary" type="submit">Add correction</button></div></form>';
+ presentCreate("correction","Add a follow-up without changing the original note.");
 }
 function exportAudit(){
  const events=state.events.filter(e=>eventVisible(e)&&(activityFilter==="All"||eventKind(e)===activityFilter));
@@ -265,10 +327,10 @@ function renderDetail(){
  '<section class="detail-box"><h3>Device specifications &amp; condition</h3><div class="spec-grid"><div><small>Memory</small><strong>'+h(a.ram||"Not recorded")+'</strong></div><div><small>Storage</small><strong>'+h(a.storage||"Not recorded")+'</strong></div><div><small>Physical condition</small><strong>Unknown</strong></div><div><small>Service-life plan</small><strong>Not confirmed</strong></div></div><div class="profile-evidence"><span class="event-icon">'+uiIcon("info")+'</span><span>No measured health or approved service-life evidence in this demo.</span></div></section>'+
  '<section class="detail-box"><div class="panel-head"><div><h3>Recent journal</h3><small>'+events.length+' recorded events</small></div>'+button("View journal","detail-tab","journal","secondary")+'</div>'+(events.length?events.slice(0,2).map(e=>eventCard(e,true)).join(""):empty("No recorded activity."))+'</section>';
  const edit='<section class="detail-box"><h3>Edit device information</h3><p class="detail-section-copy">Update the device details and confirm any changes to its assignment or status.</p><form id="edit-form"><fieldset class="edit-form-group"><legend>Device and assignment</legend><div class="form-grid"><label>Device name<input name="name" required maxlength="100" value="'+h(a.name)+'"></label><label>Category<select name="category">'+M.categories.map(c=>opt(c,c,a.category)).join("")+'</select></label><label>Site<select name="site">'+siteOptions(a.site)+'</select></label><label>Assigned user<select name="staffId">'+opt("","Unassigned",a.staffId)+state.staff.map(p=>opt(p.id,p.name+" · "+p.site,a.staffId)).join("")+'</select></label><label>Status<select name="status">'+M.statuses.map(v=>opt(v,v,a.status)).join("")+'</select></label></div></fieldset><p class="subtle">Confirm the actual site and assignment. Required checks appear when relevant fields change.</p><div data-evidence></div><p id="edit-error" class="error" role="alert"></p><div class="actions"><button type="submit" class="btn primary">Save changes</button></div></form><small>Changes are recorded automatically.</small></section>';
- const journal='<section class="detail-box journal-box"><div class="panel-head"><div><h3>Device journal</h3><small>'+events.length+' recorded events</small></div></div><details class="note-compose"><summary>Write a note</summary><form id="note-form"><div class="form-grid"><label>Scope<select name="scope"><option>Device</option>'+(s?'<option>Assignment</option>':"")+'</select></label><label>Session<input name="session" placeholder="Monthly inspection" required maxlength="80"></label></div><label>Note<textarea name="detail" rows="3" required maxlength="1000" placeholder="Use fictional information only"></textarea></label><p id="detail-error" role="alert" class="error"></p><div class="actions"><button type="submit" class="btn primary">Save note</button></div></form></details><div class="tabs">'+["All","Note","Change","Created","Review"].map(k=>button(k==="Note"?"Notes":k==="Change"?"Changes":k,"journal-filter",k,k===journalFilter?"active":"secondary")).join("")+'</div><div class="journal-timeline">'+events.map(e=>'<div data-journal-kind="'+h(eventKind(e))+'">'+eventCard(e)+'</div>').join("")+'<div id="journal-filter-empty">'+empty("No events match this filter.")+'</div></div></section>';
- $("#detail-content").innerHTML='<div class="detail-header"><div class="detail-title"><div class="detail-identity"><span class="device-icon">'+uiIcon(a.category)+'</span><div><span class="mono">'+h(a.tag)+' · '+h(a.category)+'</span><h2 id="detail-title">'+h(a.name)+'</h2><div class="detail-meta">'+pill(a.status)+'<small>'+h(a.site)+'</small></div></div></div>'+button("Close","close","","secondary")+'</div><div class="tabs detail-tabs">'+[["overview","Overview"],["edit","Edit details"],["journal","Journal ("+events.length+")"]].map(([k,label])=>button(label,"detail-tab",k,k===detailTab?"active":"secondary")).join("")+'</div></div><div class="detail-body"><div data-detail-panel="overview">'+overview+'</div><div data-detail-panel="edit">'+edit+'</div><div data-detail-panel="journal">'+journal+'</div></div>';
+ const journal='<section class="detail-box journal-box"><div class="panel-head"><div><h3>Device journal</h3><small>'+events.length+' recorded events</small></div></div><details class="note-compose"><summary>Write a note</summary><form id="note-form"><div class="form-grid"><label>Scope<select name="scope" required><option>Device</option>'+(s?'<option>Assignment</option>':"")+'</select></label><label>Session<input name="session" placeholder="Monthly inspection" required maxlength="80"></label></div><label>Note<textarea name="detail" rows="3" required maxlength="1000" placeholder="Use fictional information only"></textarea></label><p id="detail-error" role="alert" class="error"></p><div class="actions"><button type="submit" class="btn primary">Save note</button></div></form></details><div class="tabs">'+["All","Note","Change","Created","Review"].map(k=>button(k==="Note"?"Notes":k==="Change"?"Changes":k,"journal-filter",k,k===journalFilter?"active":"secondary")).join("")+'</div><div class="journal-timeline">'+events.map(e=>'<div data-journal-kind="'+h(eventKind(e))+'">'+eventCard(e)+'</div>').join("")+'<div id="journal-filter-empty">'+empty("No events match this filter.")+'</div></div></section>';
+ $("#detail-content").innerHTML='<div class="detail-header"><div class="detail-title"><div class="detail-identity"><span class="device-icon">'+uiIcon(a.category)+'</span><div><span class="mono">'+h(a.tag)+' · '+h(a.category)+'</span><h2 id="detail-title">'+h(a.name)+'</h2><div class="detail-meta">'+pill(a.status)+'<small>'+h(a.site)+'</small></div></div></div>'+button("Close","close","","secondary")+'</div><div class="tabs detail-tabs">'+[["overview","Overview"],["edit","Edit details"],["journal","Journal ("+events.length+")"]].map(([k,label])=>button(label,"detail-tab",k,k===detailTab?"active":"secondary")).join("")+'</div></div><div id="detail-feedback" class="action-feedback detail-feedback" role="status" hidden></div><div class="detail-body"><div data-detail-panel="overview">'+overview+'</div><div data-detail-panel="edit">'+edit+'</div><div data-detail-panel="journal">'+journal+'</div></div>';
  refreshEvidence($("#edit-form"));updateDetailTab();updateJournalFilter();
- if(!dlg.open)dlg.showModal();
+ if(!dlg.open){dlg.showModal();dlg.querySelector(".detail-title>.btn")?.focus({preventScroll:true});}
 }
 function reset(sample){state=M.create(sample);view="assets";selected=null;site="All sites";query="";queueFilter="All";journalFilter="All";activityFilter="All";assetStatus="All";assetCategory="All";reconcileKind="All";detailTab="overview";render()}
 function exportSummary(){const report={demo:true,generatedAt:new Date().toISOString(),site,scope:"All inventory at selected actual site, independent of search",assets:state.assets.filter(inSite).map(a=>({tag:a.tag,device:a.name,category:a.category,status:a.status,site:a.site,assignedUser:staffName(a.staffId)}))};const blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="synthetic-asset-summary.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
@@ -279,14 +341,14 @@ document.addEventListener("click",e=>{
  try{
  if(b.dataset.view){view=b.dataset.view;query="";selected=null;render();return;}
  switch(a){
- case "detail":if(selected===id&&$("#detail").open)return;selected=id;journalFilter="All";detailTab="overview";break;
- case "detail-tab":detailTab=id;updateDetailTab();return;
+ case "detail":if(selected===id&&$("#detail").open)return;detailOpener=rememberFocus();selected=id;journalFilter="All";detailTab="overview";break;
+ case "detail-tab":detailTab=id;updateDetailTab();$(".detail-body").scrollTop=0;return;
  case "inventory-layout":if(id==="cards"||id==="list")inventoryLayout=id;else return;break;
  case "clear-filters":assetStatus="All";assetCategory="All";query="";render();return;
  case "create-asset":openCreate("asset");return;
  case "create-staff":openCreate("staff");return;
  case "close-create":$("#create-dialog").close();return;
- case "close":selected=null;break;
+ case "close":$("#detail").close();return;
  case "stage":case "apply":case "discard":case "review-keep":case "review-await":case "review-investigate":openReview(a,id);return;
  case "queue-filter":queueFilter=id;break;
  case "journal-filter":journalFilter=id;updateJournalFilter();return;
@@ -304,7 +366,7 @@ document.addEventListener("click",e=>{
 document.addEventListener("submit",e=>{
  if(!["edit-form","note-form","create-form","review-form","correction-form"].includes(e.target.id))return;e.preventDefault();error="";
  if(e.target.id==="correction-form"){
-   try{const data=Object.fromEntries(new FormData(e.target));M.correctNote(state,selected,e.target.dataset.id,data.detail);$("#create-dialog").close();journalFilter="Note";detailTab="journal";render();}
+   try{const editDraft=captureDraft("edit-form"),noteDraft=captureDraft("note-form");const data=Object.fromEntries(new FormData(e.target));M.correctNote(state,selected,e.target.dataset.id,data.detail);$("#create-dialog").close();journalFilter="Note";detailTab="journal";render();restoreDraft("edit-form",editDraft);restoreDraft("note-form",noteDraft);showFeedback("Correction added. The original note is retained.");}
    catch(err){$("#correction-error").textContent=err.message;}
    return;
  }
@@ -314,7 +376,7 @@ document.addEventListener("submit",e=>{
      if(action==="stage")M.stage(state,id,input.reason);
      else if(action==="apply"||action==="discard")M.decide(state,id,action==="apply",input.reason,input.verified==="on",input);
      else M.review(state,id,{"review-keep":"Keep Reality","review-await":"Await Official Update","review-investigate":"Investigate"}[action],input.reason);
-     $("#create-dialog").close();render();
+     $("#create-dialog").close();render();showFeedback(({stage:"Correction staged for review.",apply:"Verified correction applied to inventory.",discard:"Correction discarded.", "review-keep":"Decision recorded. Inventory retained.","review-await":"Follow-up recorded.","review-investigate":"Investigation recorded."})[action]);
    }catch(err){$("#review-error").textContent=err.message;}
    return;
  }
@@ -323,11 +385,22 @@ document.addEventListener("submit",e=>{
      const input=readEvidence(e.target);
      const isAsset=e.target.dataset.kind==="asset";
      if(isAsset){M.addAsset(state,input);assetStatus="All";assetCategory="All";}else M.addStaff(state,input);
-     $("#create-dialog").close();query="";site=input.site;render();
+     $("#create-dialog").close();query="";site=input.site;render();showFeedback(isAsset?"Device added to this demo session.":"Person added to this demo session.");
    }catch(err){$("#create-error").textContent=err.message;}
    return;
  }
- try{const data=Object.fromEntries(new FormData(e.target));if(e.target.id==="edit-form"){M.edit(state,selected,data,"Local edit",readEvidence(e.target));detailTab="overview";}else {M.note(state,selected,data.session,data.detail,data.scope);journalFilter="Note";detailTab="journal";}render();}
+ try{
+ const data=Object.fromEntries(new FormData(e.target));
+ if(e.target.id==="edit-form"){
+  const noteDraft=captureDraft("note-form"),before=asset(selected),oldStaff=before.staffId,oldSite=before.site;
+  const changed=M.edit(state,selected,data,"Local edit",readEvidence(e.target));detailTab="overview";render();
+  const current=asset(selected);restoreDraft("note-form",noteDraft,{assignmentChanged:oldStaff!==current.staffId||oldSite!==current.site});
+  showFeedback(changed?"Device details updated.":"No changes to save.");
+ }else{
+  const editDraft=captureDraft("edit-form");
+  M.note(state,selected,data.session,data.detail,data.scope);journalFilter="Note";detailTab="journal";render();restoreDraft("edit-form",editDraft);showFeedback("Note added to the device journal.");
+ }
+ }
  catch(err){error=err.message;$(e.target.id==="edit-form"?"#edit-error":"#detail-error").textContent=error;}
 });
 document.addEventListener("change",e=>{
@@ -338,6 +411,7 @@ document.addEventListener("change",e=>{
 });
 $("#search").addEventListener("input",e=>{query=e.target.value;$("#workspace").innerHTML=({overview:overviewView,assets:assetsView,staff:staffView,reconcile:reconcileView,queue:queueView,activity:activityView,fleet:fleetView,report:reportView}[view])()});
 $("#site").addEventListener("change",e=>{site=e.target.value;render()});
-$("#detail").addEventListener("close",()=>{selected=null;error="";});
+$("#create-dialog").addEventListener("close",()=>{if($("#create-dialog").open)return;const saved=createOpener;createOpener=null;restoreFocus(saved,$("#detail").open?$("#detail").querySelector('.detail-tabs .btn.active'):$("#workspace"));});
+$("#detail").addEventListener("close",()=>{if($("#detail").open)return;selected=null;error="";clearTimeout(detailFeedbackTimer);const saved=detailOpener;detailOpener=null;restoreFocus(saved,$("#workspace"));});
 render();
 })();
