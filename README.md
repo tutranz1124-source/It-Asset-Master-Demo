@@ -65,3 +65,11 @@ BM-04 isolated model assertions: 26 passed. Browser rendering and Windows runtim
 Operational Reporting builds a detached current-session snapshot for the selected site. Available, checked out, repair and retired are mutually exclusive operational statuses; assigned includes repair devices that still have a holder. Reconciliation uses both involved sites and keeps pending official updates in the discrepancy count. A missing reference snapshot is unknown, not a clean comparison. Pending queue items are classified as stale against both current comparison sides, including items whose discrepancy disappeared. Activity is scoped by historical event context; the latest ten records are displayed/exported along with the total. Site-level comparison/activity counts may overlap for transfers and must not be summed as a global total. The report export uses the exact snapshot displayed, including generation time and scope. Search is disabled for site-wide reporting and fleet views. No offboarding, financial, health or service-life forecasts are introduced.
 
 BM-05 isolated model and wiring assertions: 21 passed. Browser rendering and Windows runtime were not exercised.
+
+## BM-06 — business-rule alignment (V8)
+
+This is scoped alignment, not backend parity. A fictional directory-owned assignment demonstrates the original source's assignment authority boundary. A conflicting reference cannot stage or apply an assignment/site overwrite; the conservative demo blocks the entire mixed correction. Local verified edits remain possible. Local asset revisions invalidate staged comparisons and decisions after any actual edit, including a change followed by reversal; notes do not advance asset revisions. Authority and revision metadata are not editable via the generic asset form. No staff offboarding workflow, original source, production data, or real approval system was added.
+
+See [business rule alignment](BUSINESS_RULE_ALIGNMENT.md) for shared rules and intentional differences.
+
+BM-06 isolated assertions: 18 passed. No Windows or browser end-to-end validation was performed.
