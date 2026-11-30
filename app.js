@@ -29,17 +29,49 @@ function openCreate(kind){
  (isAsset?'<label>Device name<input name="name" required maxlength="100" placeholder="Demo laptop"></label><label>Category<select name="category">'+M.categories.map(c=>opt(c,c,"Laptop")).join("")+'</select></label>':'<label>Fictional name<input name="name" required maxlength="80" placeholder="Demo Person"></label><label>Role<input name="role" required maxlength="80" placeholder="Designer"></label>')+
  '<label>Site<select name="site">'+siteOptions(current)+'</select></label>'+
  (isAsset?'<label>Assigned user<select name="staffId">'+opt("","Unassigned","")+state.staff.map(s=>opt(s.id,s.name+" · "+s.site,"")).join("")+'</select></label><label>Status<select name="status">'+M.statuses.map(s=>opt(s,s,"Available")).join("")+'</select></label>':'')+
- '</div><p id="create-error" class="error" role="alert"></p><div class="actions">'+button("Cancel","close-create","","secondary")+'<button class="btn primary" type="submit">'+(isAsset?"Register asset":"Create staff profile")+'</button></div></form>';
+ '</div>'+(isAsset?'<p class="subtle">Select the actual device site. Assigning a person does not move the device.</p><div data-evidence></div>':"")+'<p id="create-error" class="error" role="alert"></p><div class="actions">'+button("Cancel","close-create","","secondary")+'<button class="btn primary" type="submit">'+(isAsset?"Register asset":"Create staff profile")+'</button></div></form>';
+ if(isAsset)refreshEvidence($("#create-form"));
  dlg.showModal();
 }
+const checkLabels={
+ recovered:"Previous holder returned the device / custody was verified",
+ handover:"Handover to the selected staff member is confirmed",
+ ready:"Device is physically available and ready for allocation",
+ transfer:"Physical transfer to the selected destination site is confirmed",
+ retirement:"Retirement is confirmed and custody is accounted for",
+ reactivation:"Reactivation is authorized and the device was reviewed",
+ repair:"Repair intake or repair requirement is confirmed"
+};
+function evidenceFields(before,after,creating=false,withReason=true){
+ const checks=M.requiredChecks(before,after,creating);
+ const sensitive=checks.length>0||!creating&&["staffId","status","site","category"].some(k=>before[k]!==after[k]);
+ return (withReason?'<label class="review-reason">Reason / operational context<textarea name="reason" maxlength="500" rows="2" '+(sensitive?'required minlength="5"':"")+' placeholder="Fictional reason for this change"></textarea></label>':"")+
+ checks.map(k=>'<label class="verify-check"><input type="checkbox" name="'+k+'" required> '+h(checkLabels[k])+'</label>').join("");
+}
+function refreshEvidence(form){
+ const panel=form.querySelector("[data-evidence]");
+ if(!panel)return;
+ const creating=form.id==="create-form";
+ const before=creating?{staffId:"",status:"Available",site:"Demo Office A",category:"Laptop"}:asset(selected);
+ if(!before)return;
+ const next=Object.fromEntries(new FormData(form));
+ const reason=panel.querySelector('[name="reason"]')?.value||"";
+ // Recompute and reset attestations whenever the operational target changes.
+ panel.innerHTML=evidenceFields(before,next,creating);
+ const field=panel.querySelector('[name="reason"]');if(field)field.value=reason;
+}
 function syncAssignment(form,changed){
- const person=form.elements.staffId,status=form.elements.status,location=form.elements.site;
- if(!person||!status||!location)return;
- if(changed==="staffId"&&person.value){
-   const member=state.staff.find(s=>s.id===person.value);
-   if(member){location.value=member.site;if(status.value==="Available"||status.value==="Retired")status.value="Checked Out";}
- }else if(changed==="staffId"&&!person.value&&status.value==="Checked Out")status.value="Available";
+ const person=form.elements.staffId,status=form.elements.status;
+ if(!person||!status)return;
+ if(changed==="staffId"&&person.value&&(status.value==="Available"||status.value==="Retired"))status.value="Checked Out";
+ else if(changed==="staffId"&&!person.value&&status.value==="Checked Out")status.value="Available";
  else if(changed==="status"&&(status.value==="Available"||status.value==="Retired"))person.value="";
+ // Never infer physical site from staff selection; mismatched sites remain invalid.
+}
+function readEvidence(form){
+ const input=Object.fromEntries(new FormData(form));
+ for(const k of Object.keys(checkLabels))input[k]=input[k]==="on";
+ return input;
 }
 function render(){
  $("#banner").textContent=state.assets.length?"Synthetic demo data • no production records":"Empty demo workspace • load fictional sample data";
@@ -93,10 +125,13 @@ function queueView(){
 function openReview(action,id){
  const labels={stage:"Stage reference correction",apply:"Verify and apply reference correction",discard:"Discard staged correction","review-keep":"Keep operational reality","review-await":"Await official update","review-investigate":"Investigate difference"};
  $("#create-title").textContent=labels[action];
- $("#create-content").innerHTML='<form id="review-form" data-action="'+h(action)+'" data-id="'+h(id)+'"><p class="subtle">Record why this decision is appropriate. This demo does not contact managers or update AssetTiger.</p><label class="review-reason">Reason / evidence<textarea name="reason" required minlength="5" maxlength="500" rows="4" placeholder="Fictional verification or follow-up reason"></textarea></label>'+(action==="apply"?'<label class="verify-check"><input type="checkbox" name="verified" required> I verified these fictional values against the actual device and assignment.</label>':"")+'<p id="review-error" class="error" role="alert"></p><div class="actions">'+button("Cancel","close-create","","secondary")+'<button type="submit" class="btn primary">Record decision</button></div></form>';
+ const queued=action==="apply"?state.queue.find(q=>q.id===id):null;
+ const current=queued?asset(queued.assetId):null;
+ const proof=current?evidenceFields(current,{...current,...Object.fromEntries(queued.changes.map(c=>[c.field,c.after]))},false,false):"";
+ $("#create-content").innerHTML='<form id="review-form" data-action="'+h(action)+'" data-id="'+h(id)+'"><p class="subtle">Record why this decision is appropriate. This demo does not contact managers or update AssetTiger.</p><label class="review-reason">Reason / evidence<textarea name="reason" required minlength="5" maxlength="500" rows="4" placeholder="Fictional verification or follow-up reason"></textarea></label>'+(action==="apply"?'<label class="verify-check"><input type="checkbox" name="verified" required> I verified these fictional values against the actual device and assignment.</label>'+proof:"")+'<p id="review-error" class="error" role="alert"></p><div class="actions">'+button("Cancel","close-create","","secondary")+'<button type="submit" class="btn primary">Record decision</button></div></form>';
  $("#create-dialog").showModal();
 }
-function eventCard(e,includeAsset=false){const a=asset(e.assetId);return '<article class="event"><div class="record-top"><span class="pill '+(e.type==="Note"?"blue":"green")+'">'+h(e.type)+'</span><small>'+h(time(e.at))+'</small></div>'+(includeAsset?button(a.tag+" · "+a.name,"detail",a.id,"secondary"):"")+(e.session?'<strong class="session">'+h(e.session)+'</strong>':"")+'<p class="note-text">'+h(e.detail)+'</p>'+changes(e.changes)+'</article>'}
+function eventCard(e,includeAsset=false){const a=asset(e.assetId);return '<article class="event"><div class="record-top"><span class="pill '+(e.type==="Note"?"blue":"green")+'">'+h(e.type)+'</span><small>'+h(time(e.at))+'</small></div>'+(includeAsset?button(a.tag+" · "+a.name,"detail",a.id,"secondary"):"")+(e.session?'<strong class="session">'+h(e.session)+'</strong>':"")+'<p class="note-text">'+h(e.detail)+'</p>'+(e.operation?'<small>'+h(e.operation)+'</small>':"")+(e.confirmed?.length?'<small>Confirmed: '+h(e.confirmed.map(k=>checkLabels[k]||k).join("; "))+'</small>':"")+changes(e.changes)+'</article>'}
 function activityView(){const es=state.events.filter(e=>{const a=asset(e.assetId);return inSite(a)&&matches(a.tag,a.name,e.type,e.detail,e.session);});return '<div class="section-head"><div><h1>Activity Log</h1><p>Timestamped notes and automatically recorded field changes.</p></div></div><section class="panel">'+(es.length?es.map(e=>eventCard(e,true)).join(""):empty("No recorded activity."))+'</section>'}
 function fleetView(){const all=state.assets.filter(inSite);return '<div class="section-head"><div><h1>Fleet Intelligence</h1><p>Demo inventory distribution. No physical health measurements or confirmed service-life plans are supplied.</p></div></div><div class="metrics">'+card("Computers",all.filter(a=>["Laptop","Mac Computer","PC"].includes(a.category)).length,"Laptop, Mac and PC")+card("Monitors",all.filter(a=>a.category==="Monitor").length,"Display equipment")+card("Audio",all.filter(a=>a.category==="Audio Equipment").length,"Audio equipment")+card("Health","Unknown","No measurement evidence")+'</div><section class="panel"><div class="panel-head"><h2>Category distribution</h2></div>'+M.categories.map(c=>{const n=all.filter(a=>a.category===c).length;return '<div class="bar-row"><span>'+h(c)+'</span><div class="bar"><i style="width:'+(all.length?n/all.length*100:0)+'%"></i></div><strong>'+n+'</strong></div>';}).join("")+'<div class="callout">Lifecycle and health scoring are not simulated. The full internal system has additional evaluation and planning logic.</div></section>'}
 function renderDetail(){
@@ -106,9 +141,10 @@ function renderDetail(){
  const events=state.events.filter(e=>e.assetId===a.id&&(journalFilter==="All"||e.type===journalFilter));
  $("#detail-content").innerHTML='<div class="detail-title"><div><span class="mono">'+h(a.tag)+'</span><h2 id="detail-title">'+h(a.name)+'</h2>'+pill(a.status)+'</div>'+button("Close","close","","secondary")+'</div>'+
  '<section class="detail-box"><h3>Assignment & Workload</h3><div class="kv"><span>Assigned user</span><strong>'+h(staffName(a.staffId))+'</strong><span>Staff email</span><strong>'+h(s?.email||"—")+'</strong><span>Directory role</span><strong>'+h(s?.role||"Not assigned")+'</strong><span>Site</span><strong>'+h(a.site)+'</strong></div></section>'+
- '<section class="detail-box"><h3>Device information</h3><form id="edit-form"><div class="form-grid"><label>Device name<input name="name" required maxlength="100" value="'+h(a.name)+'"></label><label>Category<select name="category">'+M.categories.map(c=>opt(c,c,a.category)).join("")+'</select></label><label>Site<select name="site">'+["Demo Office A","Demo Office B"].map(c=>opt(c,c,a.site)).join("")+'</select></label><label>Assigned user<select name="staffId">'+opt("","Unassigned",a.staffId)+state.staff.map(s=>opt(s.id,s.name+" · "+s.site,a.staffId)).join("")+'</select></label><label>Status<select name="status">'+M.statuses.map(s=>opt(s,s,a.status)).join("")+'</select></label></div><div class="actions"><button type="submit" class="btn primary">Save changes</button></div></form><small>Changes are automatically recorded in the Device Journal and Activity Log.</small></section>'+
+ '<section class="detail-box"><h3>Device information</h3><form id="edit-form"><div class="form-grid"><label>Device name<input name="name" required maxlength="100" value="'+h(a.name)+'"></label><label>Category<select name="category">'+M.categories.map(c=>opt(c,c,a.category)).join("")+'</select></label><label>Site<select name="site">'+["Demo Office A","Demo Office B"].map(c=>opt(c,c,a.site)).join("")+'</select></label><label>Assigned user<select name="staffId">'+opt("","Unassigned",a.staffId)+state.staff.map(s=>opt(s.id,s.name+" · "+s.site,a.staffId)).join("")+'</select></label><label>Status<select name="status">'+M.statuses.map(s=>opt(s,s,a.status)).join("")+'</select></label></div><p class="subtle">Confirm the physical site and custody before changing assignment or status.</p><div data-evidence></div><p id="edit-error" class="error" role="alert"></p><div class="actions"><button type="submit" class="btn primary">Save changes</button></div></form><small>Changes are automatically recorded in the Device Journal and Activity Log.</small></section>'+
  '<section class="detail-box"><h3>Device Health & Planning</h3><div class="kv"><span>RAM</span><strong>'+h(a.ram||"Not recorded")+'</strong><span>Storage</span><strong>'+h(a.storage||"Not recorded")+'</strong><span>Physical condition</span><strong>Unknown</strong><span>Service-life plan</span><strong>Not confirmed</strong></div></section>'+
  '<section class="detail-box"><h3>Device Journal</h3><form id="note-form"><label>Session<input name="session" placeholder="e.g. Monthly inspection" required maxlength="80"></label><label>Note<textarea name="detail" rows="3" required maxlength="1000" placeholder="Use fictional information only"></textarea></label><div class="actions"><button type="submit" class="btn primary">Add timestamped note</button></div></form><div class="tabs">'+["All","Note","Change","Created"].map(s=>button(s==="Note"?"Notes":s==="Change"?"Changes":s,"journal-filter",s,s===journalFilter?"active":"secondary")).join("")+'</div>'+(events.length?events.map(e=>eventCard(e)).join(""):empty("No journal entries."))+'</section><p id="detail-error" role="alert" class="error">'+h(error)+'</p>';
+ refreshEvidence($("#edit-form"));
  if(!dlg.open)dlg.showModal();
 }
 function reset(sample){state=M.create(sample);view="assets";selected=null;site="All sites";query="";queueFilter="All";journalFilter="All";render()}
@@ -139,9 +175,9 @@ document.addEventListener("submit",e=>{
  if(!["edit-form","note-form","create-form","review-form"].includes(e.target.id))return;e.preventDefault();error="";
  if(e.target.id==="review-form"){
    try{
-     const input=Object.fromEntries(new FormData(e.target)),action=e.target.dataset.action,id=e.target.dataset.id;
+     const input=readEvidence(e.target),action=e.target.dataset.action,id=e.target.dataset.id;
      if(action==="stage")M.stage(state,id,input.reason);
-     else if(action==="apply"||action==="discard")M.decide(state,id,action==="apply",input.reason,input.verified==="on");
+     else if(action==="apply"||action==="discard")M.decide(state,id,action==="apply",input.reason,input.verified==="on",input);
      else M.review(state,id,{"review-keep":"Keep Reality","review-await":"Await Official Update","review-investigate":"Investigate"}[action],input.reason);
      $("#create-dialog").close();render();
    }catch(err){$("#review-error").textContent=err.message;}
@@ -149,19 +185,19 @@ document.addEventListener("submit",e=>{
  }
  if(e.target.id==="create-form"){
    try{
-     const input=Object.fromEntries(new FormData(e.target));
+     const input=readEvidence(e.target);
      const isAsset=e.target.dataset.kind==="asset";
      if(isAsset)M.addAsset(state,input);else M.addStaff(state,input);
      $("#create-dialog").close();query="";site=input.site;render();
    }catch(err){$("#create-error").textContent=err.message;}
    return;
  }
- try{const data=Object.fromEntries(new FormData(e.target));if(e.target.id==="edit-form")M.edit(state,selected,data);else M.note(state,selected,data.session,data.detail);render();}
- catch(err){error=err.message;$("#detail-error").textContent=error;}
+ try{const data=Object.fromEntries(new FormData(e.target));if(e.target.id==="edit-form")M.edit(state,selected,data,"Local edit",readEvidence(e.target));else M.note(state,selected,data.session,data.detail);render();}
+ catch(err){error=err.message;$(e.target.id==="edit-form"?"#edit-error":"#detail-error").textContent=error;}
 });
 document.addEventListener("change",e=>{
  const form=e.target.closest("form");
- if(form&&["edit-form","create-form"].includes(form.id))syncAssignment(form,e.target.name);
+ if(form&&["edit-form","create-form"].includes(form.id)&&["staffId","status","site","category"].includes(e.target.name)){syncAssignment(form,e.target.name);refreshEvidence(form);}
 });
 $("#search").addEventListener("input",e=>{query=e.target.value;$("#workspace").innerHTML=({assets:assetsView,staff:staffView,reconcile:reconcileView,queue:queueView,activity:activityView,fleet:fleetView}[view])()});
 $("#site").addEventListener("change",e=>{site=e.target.value;render()});
