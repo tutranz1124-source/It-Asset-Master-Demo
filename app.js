@@ -80,7 +80,7 @@ function restoreDraft(formId,draft,{assignmentChanged=false}={}){
  }
  draft.values.filter(x=>x.checked===null&&x.name!=="reason").forEach(setField);
  if(formId==="edit-form"){refreshEvidence(form);draft.values.filter(x=>x.name==="reason"||x.checked!==null).forEach(setField);}
- if(formId==="note-form"&&assignmentChanged&&draft.values.some(x=>x.name==="scope"&&x.value==="Assignment")){
+ if(formId==="note-form"&&draft.values.some(x=>x.name==="scope"&&(x.value===""||(assignmentChanged&&x.value==="Assignment")))){
   const scope=form.elements.namedItem("scope");
   const option=document.createElement("option");option.value="";option.textContent="Choose scope again";scope.prepend(option);scope.value="";
   $("#detail-error").textContent="Assignment context changed. Choose the note scope again before saving.";
@@ -407,6 +407,7 @@ document.addEventListener("change",e=>{
  const filterName=e.target.dataset.filter;
  if(filterName){if(filterName==="asset-status")assetStatus=e.target.value;else if(filterName==="asset-category")assetCategory=e.target.value;else if(filterName==="reconcile-kind")reconcileKind=e.target.value;render();return;}
  const form=e.target.closest("form");
+ if(form?.id==="note-form"&&e.target.name==="scope"&&e.target.value&&$("#detail-error").textContent==="Assignment context changed. Choose the note scope again before saving.")$("#detail-error").textContent="";
  if(form&&["edit-form","create-form"].includes(form.id)&&["staffId","status","site","category"].includes(e.target.name)){syncAssignment(form,e.target.name);refreshEvidence(form);}
 });
 $("#search").addEventListener("input",e=>{query=e.target.value;$("#workspace").innerHTML=({overview:overviewView,assets:assetsView,staff:staffView,reconcile:reconcileView,queue:queueView,activity:activityView,fleet:fleetView,report:reportView}[view])()});
