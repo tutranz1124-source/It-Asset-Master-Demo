@@ -12,7 +12,7 @@ const DemoModel = (() => {
     state.events.unshift({id:id("event"),assetId,type,detail,changes,session,at:stamp()});
   }
   function create(sample = true) {
-    const state = {assets:[],staff:[],reference:[],events:[],queue:[]};
+    const state = {assets:[],staff:[],reference:[],events:[],queue:[],decisions:[],referenceAt:null};
     if (!sample) return state;
     state.staff = [
       {
@@ -366,6 +366,7 @@ const DemoModel = (() => {
         "storage": "1 TB"
       }
     ];
+    state.referenceAt=stamp();
     state.reference=copy(state.assets);
     // Fictional verified reference differences; never overwrite local records automatically.
     Object.assign(state.reference[3],{staffId:"DEMO-EMP-004",status:"Checked Out",site:"Demo Office B"});
@@ -380,8 +381,10 @@ const DemoModel = (() => {
     event(state,state.assets[20].id,"Note","Example: retired device awaiting fictional disposal review.",[],"Retirement");
     event(state,state.assets[14].id,"Change","Example: workstation allocation confirmed",[{field:"staffId",before:"",after:"DEMO-EMP-010"},{field:"status",before:"Available",after:"Checked Out"}]);
     event(state,state.assets[10].id,"Change","Example: display assignment confirmed",[{field:"staffId",before:"",after:"DEMO-EMP-006"},{field:"status",before:"Available",after:"Checked Out"}]);
-    // One pending item illustrates the review queue without mutating working inventory.
-    stage(state,state.assets[6].id);
+    // Deliberate one-sided records, after matched sample differences are configured.
+    state.reference=state.reference.filter(a=>a.tag!=="DEMO-019");
+    state.reference.push({id:"DEMO-REF-001",tag:"DEMO-REF-001",name:"Reference-only display",category:"Monitor",site:"Demo Office B",staffId:"",status:"Available",ram:"",storage:""});
+    stage(state,state.assets[6].id,"Example: reference correction awaiting physical verification.");
     return state;
   }
   function get(state, assetId) {
@@ -439,28 +442,70 @@ const DemoModel = (() => {
     if(!session||session.length>80||!detail||detail.length>1000)throw new Error("Enter a session title and note (up to 80 / 1,000 characters).");
     event(state,assetId,"Note",detail,[],session);
   }
+  const snapshot=a=>a?{id:a.id,tag:a.tag,...Object.fromEntries(fields.map(k=>[k,a[k]]))}:null;
+  const signature=(state,a,r)=>JSON.stringify([state.referenceAt,snapshot(a),snapshot(r)]);
+  function rationale(v){
+    const s=String(v??"").trim();
+    if(s.length<5||s.length>500)throw new Error("Enter a meaningful reason (5–500 characters).");
+    return s;
+  }
   function differences(state) {
-    return state.reference.flatMap(ref=>{
-      const a=state.assets.find(x=>x.id===ref.id);
-      if(!a)return [];
-      const changes=fields.filter(k=>a[k]!==ref[k]).map(k=>({field:k,before:a[k],after:ref[k]}));
-      return changes.length?[{assetId:a.id,changes}]:[];
+    if(!state.referenceAt)return [];
+    const ids=new Set([...state.assets.map(a=>a.id),...state.reference.map(a=>a.id)]);
+    return [...ids].flatMap(assetId=>{
+      const local=state.assets.find(a=>a.id===assetId)||null;
+      const reference=state.reference.find(a=>a.id===assetId)||null;
+      const kind=!local?"Reference only":!reference?"Reality only":"Different";
+      const changes=local&&reference?fields.filter(k=>local[k]!==reference[k]).map(k=>({field:k,before:local[k],after:reference[k]})):[];
+      if(kind==="Different"&&!changes.length)return [];
+      const sig=signature(state,local,reference);
+      const decision=state.decisions.find(d=>d.assetId===assetId&&d.signature===sig)||null;
+      const pending=state.queue.find(q=>q.assetId===assetId&&q.status==="Pending")||null;
+      return [{assetId,local,reference,kind,changes,signature:sig,decision,pending,stale:Boolean(pending&&pending.signature!==sig)}];
     });
   }
-  function stage(state,assetId) {
-    if(state.queue.some(x=>x.assetId===assetId&&x.status==="Pending"))throw new Error("This asset already has a pending item.");
-    const diff=differences(state).find(x=>x.assetId===assetId);
-    if(!diff)throw new Error("No current differences to stage.");
-    state.queue.unshift({id:id("queue"),assetId,status:"Pending",changes:copy(diff.changes),baseline:Object.fromEntries(fields.map(k=>[k,get(state,assetId)[k]])),at:stamp()});
+  function findDifference(state,assetId){
+    const d=differences(state).find(x=>x.assetId===assetId);
+    if(!d)throw new Error("No current comparison difference.");
+    return d;
   }
-  function decide(state,queueId,apply) {
+  function recordDecision(state,d,choice,reason){
+    const record={id:id("review"),assetId:d.assetId,tag:(d.local||d.reference).tag,kind:d.kind,choice,reason,signature:d.signature,at:stamp(),local:snapshot(d.local),reference:snapshot(d.reference)};
+    state.decisions.unshift(record);
+    return record;
+  }
+  function review(state,assetId,choice,reason){
+    const d=findDifference(state,assetId);
+    if(!["Keep Reality","Await Official Update","Investigate"].includes(choice))throw new Error("Choose a valid review decision.");
+    if(choice!=="Investigate"&&!d.local)throw new Error("Reference-only records require investigation.");
+    if(d.pending)throw new Error("Discard the pending Tiger Update before recording another decision.");
+    return recordDecision(state,d,choice,rationale(reason));
+  }
+  function stage(state,assetId,reason) {
+    const d=findDifference(state,assetId);
+    if(d.pending)throw new Error("This asset already has a pending item.");
+    if(d.kind!=="Different")throw new Error("Unmatched records require investigation, not automatic creation or deletion.");
+    reason=rationale(reason);
+    const q={id:id("queue"),assetId,status:"Pending",changes:copy(d.changes),signature:d.signature,baseline:snapshot(d.local),reference:snapshot(d.reference),reason,at:stamp()};
+    state.queue.unshift(q);
+    recordDecision(state,d,"Stage Reference",reason);
+    return q;
+  }
+  function decide(state,queueId,apply,reason,verified=false) {
     const q=state.queue.find(x=>x.id===queueId);
     if(!q||q.status!=="Pending")throw new Error("Only pending items can be reviewed.");
-    if(!apply){q.status="Discarded";return;}
-    const a=get(state,q.assetId);
-    if(fields.some(k=>a[k]!==q.baseline[k]))throw new Error("Working data changed since staging. Discard and compare again.");
-    edit(state,q.assetId,Object.fromEntries(q.changes.map(c=>[c.field,c.after])),"Confirmed reference update");
-    q.status="Completed";
+    reason=rationale(reason);
+    const d=differences(state).find(x=>x.assetId===q.assetId);
+    if(!apply){
+      q.status="Discarded";q.resolutionReason=reason;q.resolvedAt=stamp();
+      recordDecision(state,{assetId:q.assetId,kind:"Different",signature:q.signature,local:q.baseline,reference:q.reference},"Discarded",reason);
+      return;
+    }
+    if(!verified)throw new Error("Confirm that the fictional reference values were checked against reality.");
+    if(!d||d.signature!==q.signature)throw new Error("Comparison changed since staging. Discard and review again.");
+    edit(state,q.assetId,Object.fromEntries(q.changes.map(c=>[c.field,c.after])),"Verified reference update: "+reason);
+    q.status="Completed";q.resolutionReason=reason;q.resolvedAt=stamp();
+    recordDecision(state,d,"Accepted Reference",reason);
   }
-  return {create,addStaff,addAsset,edit,note,differences,stage,decide,statuses,categories,fields};
+  return {create,addStaff,addAsset,edit,note,differences,review,stage,decide,statuses,categories,fields};
 })();
