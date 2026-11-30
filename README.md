@@ -1,4 +1,4 @@
-# IT Asset Master — public interactive demo
+# IT Asset Master — demo editions
 
 A small, independent browser adaptation of an offline IT asset management application. It demonstrates selected workflows from the original project: Asset Master, Staff Directory, Device Journal, Activity Log, Reality vs. AssetTiger reconciliation, Tiger Update, and basic fleet distribution.
 
@@ -30,3 +30,9 @@ This is a standalone **subset and adaptation**, not the complete original applic
 ## Validation
 
 The demo model was checked with 13 isolated assertions for synthetic/empty fixtures, append-only notes, automatic change history, no-op edits, assignment validation, comparison, staging, confirmation, repeat protection, stale changes and discard. JavaScript syntax was checked; browser end-to-end behavior still requires verification.
+
+## Full local edition
+
+A source-faithful Windows local-app candidate is maintained separately for private review. It uses the original PowerShell RPC server, frontend, and encrypted-vault persistence with a newly initialized empty database. It is not yet a public download. Public release requires source-level privacy review, authorization to distribute the code and bundled dependencies, and Windows runtime testing. This repository deliberately contains only the browser demo and its documentation, not the original private source or history.
+
+See [local release gates](LOCAL_RELEASE_CHECKLIST.md). The web edition remains the zero-install experience; its browser model is not the original backend.
