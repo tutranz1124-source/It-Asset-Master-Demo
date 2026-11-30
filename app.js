@@ -1,6 +1,7 @@
 "use strict";
 (() => {
 const M=DemoModel;
+let reportSnapshot=null;
 let state=M.create(),view="assets",selected=null,query="",site="All sites",queueFilter="All",journalFilter="All",activityFilter="All",error="";
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -76,14 +77,14 @@ function readEvidence(form){
 function render(){
  $("#banner").textContent=state.assets.length?"Synthetic demo data • no production records":"Empty demo workspace • load fictional sample data";
  document.querySelectorAll("[data-view]").forEach(b=>{const active=b.dataset.view===view;b.setAttribute("aria-current",active?"page":"false");});
- $("#workspace").innerHTML=({assets:assetsView,staff:staffView,reconcile:reconcileView,queue:queueView,activity:activityView,fleet:fleetView}[view])();
+ $("#workspace").innerHTML=({assets:assetsView,staff:staffView,reconcile:reconcileView,queue:queueView,activity:activityView,fleet:fleetView,report:reportView}[view])();
  $("#notice").textContent=error;
- $("#search").value=query;$("#site").value=site;
+ $("#search").value=query;$("#search").disabled=["report","fleet"].includes(view);$("#search").placeholder=$("#search").disabled?"Site-wide view":"Asset, person, status…";$("#site").value=site;
  renderDetail();
 }
 function assetsView(){
  const all=state.assets.filter(inSite),shown=all.filter(a=>matches(a.tag,a.name,a.category,a.site,a.status,staffName(a.staffId)));
- return '<div class="section-head"><div><h1>Asset Master</h1><p>Working inventory, linked staff and device history in one place.</p></div>'+'<div class="actions head-actions">'+button("Register asset","create-asset","","primary")+button("Export summary","export","","secondary")+'</div>'+'</div>'+
+ return '<div class="section-head"><div><h1>Asset Master</h1><p>Working inventory, linked staff and device history in one place.</p></div>'+'<div class="actions head-actions">'+button("Register asset","create-asset","","primary")+button("Export site inventory","export","","secondary")+'</div>'+'</div>'+
  '<div class="metrics">'+card("Total assets",all.length,"Current site selection")+card("Checked out",all.filter(a=>a.status==="Checked Out").length,"Assigned devices")+card("Available",all.filter(a=>a.status==="Available").length,"Ready for allocation")+card("In repair",all.filter(a=>a.status==="In Repair").length,"Requires attention")+'</div>'+
  '<section class="panel"><div class="panel-head"><h2>Asset inventory</h2><span class="subtle">'+shown.length+' / '+all.length+' devices</span></div>'+
  (shown.length?table(["Asset tag","Device","Category","Assigned user","Site","Status",""],shown.map(a=>row(['<span class="mono">'+h(a.tag)+'</span>','<strong>'+h(a.name)+'</strong>',h(a.category),h(staffName(a.staffId)),h(a.site),pill(a.status),button("Details","detail",a.id,"secondary")]))):empty("No assets in this view. Register a fictional device, load sample data or change filters."))+'</section>';
@@ -172,6 +173,25 @@ function exportAudit(){
  const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));
  const link=document.createElement("a");link.href=url;link.download="synthetic-audit-history.json";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+function reportView(){
+ const report=reportSnapshot=M.operationalReport(state,site),c=report.counts,d=report.comparison;
+ const summaryRows=[["Available",c.available],["Checked Out",c.checkedOut],["In Repair",c.inRepair],["Retired",c.retired]];
+ const scope='<div class="report-meta"><strong>'+h(report.site)+'</strong><small>Generated '+h(time(report.generatedAt))+' · Current session, not a historical reconstruction</small><small>Inventory uses actual site. Comparisons and activity include either involved site; site totals may overlap.</small></div>';
+ const comparison=d?'<div class="metrics">'+card("Different",d.different,"Matched identities")+card("Reality only",d.realityOnly,"Absent from reference")+card("Reference only",d.referenceOnly,"Verify existence")+card("Await official update",d.awaitingOfficial,"Still discrepancies")+'</div><p class="subtle report-caption">Reference captured '+h(time(d.referenceAt))+' · '+d.discrepancies+' outstanding comparison records · '+d.unreviewed+' without a current decision</p>': '<div class="callout">No reference snapshot loaded. Alignment is unknown, not zero discrepancies.</div>';
+ const issues=d&&d.records.length?table(["Asset","Comparison","Sites (reality / reference)","Decision / follow-up"],d.records.map(x=>row(['<strong>'+h(x.tag)+'</strong><small>'+h(x.name)+'</small>',pill(x.kind),h((x.localSite||"—")+" / "+(x.referenceSite||"—")),pill(x.stale?"Stale queue":x.pending?"Pending review":x.decision||"Not reviewed")+(x.reason?'<small>'+h(x.reason)+'</small>':"")]))):empty(d?"No outstanding differences in this site scope.":"No comparison available.");
+ return '<div class="section-head"><div><h1>Operational Reporting</h1><p>Current inventory, outstanding discrepancies and recorded changes.</p></div>'+button("Export report","export-report","","primary")+'</div>'+scope+
+ '<div class="metrics">'+card("Total inventory",c.total,"Actual device site")+card("Ready for allocation",c.available,"Available only")+card("Assigned devices",c.assigned,"Includes assigned repair devices")+card("In repair",c.inRepair,c.repairWithAssignee+" still assigned")+'</div>'+
+ '<section class="panel"><div class="panel-head"><h2>Inventory by operational status</h2></div>'+table(["Status","Devices"],summaryRows.map(([label,n])=>row([pill(label),h(n)])))+'</section>'+
+ '<section class="panel report-panel"><div class="panel-head"><h2>Reference alignment</h2></div>'+comparison+issues+'</section>'+
+ '<section class="panel"><div class="panel-head"><h2>Pending Tiger Update</h2><span>'+report.queue.pending+' pending · '+report.queue.stale+' stale</span></div>'+(report.queue.items.length?table(["Asset tag","Staged at","State","Reason"],report.queue.items.map(q=>row([h(q.tag),h(time(q.at)),pill(q.stale?"Stale":"Pending"),h(q.reason)]))):empty("No pending items in this site scope."))+'</section>'+
+ '<section class="panel"><div class="panel-head"><h2>Recent recorded activity</h2><span>'+report.activity.shown+' of '+report.activity.total+' events</span></div>'+(report.activity.recent.length?report.activity.recent.map(e=>eventCard(e,true)).join(""):empty("No recorded activity."))+'</section>'+
+ '<div class="callout">Physical health and confirmed service-life plans: not assessed by this demo. No replacement or upgrade forecasts are inferred from inventory status.</div>';
+}
+function exportReport(){
+ if(!reportSnapshot||view!=="report")return;
+ const url=URL.createObjectURL(new Blob([JSON.stringify(reportSnapshot,null,2)],{type:"application/json"}));
+ const link=document.createElement("a");link.href=url;link.download="synthetic-operational-report.json";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 function fleetView(){const all=state.assets.filter(inSite);return '<div class="section-head"><div><h1>Fleet Intelligence</h1><p>Demo inventory distribution. No physical health measurements or confirmed service-life plans are supplied.</p></div></div><div class="metrics">'+card("Computers",all.filter(a=>["Laptop","Mac Computer","PC"].includes(a.category)).length,"Laptop, Mac and PC")+card("Monitors",all.filter(a=>a.category==="Monitor").length,"Display equipment")+card("Audio",all.filter(a=>a.category==="Audio Equipment").length,"Audio equipment")+card("Health","Unknown","No measurement evidence")+'</div><section class="panel"><div class="panel-head"><h2>Category distribution</h2></div>'+M.categories.map(c=>{const n=all.filter(a=>a.category===c).length;return '<div class="bar-row"><span>'+h(c)+'</span><div class="bar"><i style="width:'+(all.length?n/all.length*100:0)+'%"></i></div><strong>'+n+'</strong></div>';}).join("")+'<div class="callout">Lifecycle and health scoring are not simulated. The full internal system has additional evaluation and planning logic.</div></section>'}
 function renderDetail(){
  const dlg=$("#detail");if(!selected){if(dlg.open)dlg.close();return;}
@@ -187,7 +207,7 @@ function renderDetail(){
  if(!dlg.open)dlg.showModal();
 }
 function reset(sample){state=M.create(sample);view="assets";selected=null;site="All sites";query="";queueFilter="All";journalFilter="All";activityFilter="All";render()}
-function exportSummary(){const report={demo:true,generatedAt:new Date().toISOString(),assets:state.assets.filter(inSite).map(a=>({tag:a.tag,device:a.name,category:a.category,status:a.status,site:a.site,assignedUser:staffName(a.staffId)}))};const blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="synthetic-asset-summary.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function exportSummary(){const report={demo:true,generatedAt:new Date().toISOString(),site,scope:"All inventory at selected actual site, independent of search",assets:state.assets.filter(inSite).map(a=>({tag:a.tag,device:a.name,category:a.category,status:a.status,site:a.site,assignedUser:staffName(a.staffId)}))};const blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="synthetic-asset-summary.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 document.addEventListener("click",e=>{
  const b=e.target.closest("button");if(!b)return;
  const a=b.dataset.action,id=b.dataset.id;
@@ -206,6 +226,7 @@ document.addEventListener("click",e=>{
  case "activity-filter":activityFilter=id;break;
  case "correct-note":openCorrection(id);return;
  case "export-audit":exportAudit();return;
+ case "export-report":exportReport();return;
  case "sample":if(confirm("Replace all temporary demo data with fictional samples?"))reset(true);return;
  case "empty":if(confirm("Clear all temporary demo records and notes?"))reset(false);return;
  case "export":exportSummary();return;
@@ -246,7 +267,7 @@ document.addEventListener("change",e=>{
  const form=e.target.closest("form");
  if(form&&["edit-form","create-form"].includes(form.id)&&["staffId","status","site","category"].includes(e.target.name)){syncAssignment(form,e.target.name);refreshEvidence(form);}
 });
-$("#search").addEventListener("input",e=>{query=e.target.value;$("#workspace").innerHTML=({assets:assetsView,staff:staffView,reconcile:reconcileView,queue:queueView,activity:activityView,fleet:fleetView}[view])()});
+$("#search").addEventListener("input",e=>{query=e.target.value;$("#workspace").innerHTML=({assets:assetsView,staff:staffView,reconcile:reconcileView,queue:queueView,activity:activityView,fleet:fleetView,report:reportView}[view])()});
 $("#site").addEventListener("change",e=>{site=e.target.value;render()});
 $("#detail").addEventListener("close",()=>{selected=null;error="";});
 render();
