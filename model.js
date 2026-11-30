@@ -379,12 +379,16 @@ const DemoModel = (() => {
         "storage": "1 TB"
       }
     ];
+    // Revision is local metadata; the directory authority marker represents a confirmed link.
+    state.assets.forEach(a=>{a.revision=1;a.directoryOwned=false;});
+    state.assets.find(a=>a.tag==="DEMO-012").directoryOwned=true;
     state.referenceAt=stamp();
     state.reference=copy(state.assets);
     // Fictional verified reference differences; never overwrite local records automatically.
     Object.assign(state.reference[3],{staffId:"DEMO-EMP-004",status:"Checked Out",site:"Demo Office B"});
     state.reference[6].status="Available";
     state.reference[11].name="Design laptop — verified model";
+    state.reference[11].staffId="DEMO-EMP-001"; // Intentional conflict with directory-owned assignment.
     state.reference[21].status="Available";
     state.reference[23].name="Spare workstation — verified model";
     note(state,state.assets[0].id,"Inspection","Example: checked display and keyboard; no issues observed.");
@@ -438,7 +442,7 @@ const DemoModel = (() => {
   }
   function addAsset(state,input) {
     const n=nextDemoNumber(state.assets,"DEMO-ASSET-","id");
-    const initial={id:"DEMO-ASSET-"+n,tag:"DEMO-"+n,name:"",category:"Laptop",site:"Demo Office A",staffId:"",status:"Available",ram:"",storage:""};
+    const initial={id:"DEMO-ASSET-"+n,tag:"DEMO-"+n,name:"",category:"Laptop",site:"Demo Office A",staffId:"",status:"Available",ram:"",storage:"",revision:1,directoryOwned:false};
     const a=normalize(state,initial,input);
     const evidence=operationEvidence(initial,a,input,true);
     state.assets.push(a);
@@ -475,7 +479,7 @@ const DemoModel = (() => {
     if(!changes.length)return false;
     const proof=operationEvidence(a,n,evidence);
     const beforeContext=context(state,a);
-    Object.assign(a,n);
+    Object.assign(a,n,{revision:(a.revision||1)+1});
     event(state,a.id,"Change",proof.reason||"Record correction",changes,"",{source,operation:proof.operation,confirmed:proof.confirmed,beforeContext,afterContext:context(state,a)});
     return true;
   }
@@ -495,12 +499,15 @@ const DemoModel = (() => {
     if(!detail||detail.length>1000)throw new Error("Enter a correction (1–1,000 characters).");
     return event(state,assetId,"Correction",detail,[],prior.session,{scope:prior.scope||"Device",source:"Device Journal",corrects:prior.id,rootNoteId:prior.rootNoteId||prior.id,context:prior.context,recordedContext:context(state,get(state,assetId))});
   }
-  const snapshot=a=>a?{id:a.id,tag:a.tag,...Object.fromEntries(fields.map(k=>[k,a[k]]))}:null;
+  const snapshot=a=>a?{id:a.id,tag:a.tag,revision:a.revision??null,directoryOwned:Boolean(a.directoryOwned),...Object.fromEntries(fields.map(k=>[k,a[k]]))}:null;
   const signature=(state,a,r)=>JSON.stringify([state.referenceAt,snapshot(a),snapshot(r)]);
   function rationale(v){
     const s=String(v??"").trim();
     if(s.length<5||s.length>500)throw new Error("Enter a meaningful reason (5–500 characters).");
     return s;
+  }
+  function authorityConflict(local,reference){
+    return Boolean(local?.directoryOwned&&reference&&(local.staffId!==reference.staffId||local.site!==reference.site));
   }
   function differences(state) {
     if(!state.referenceAt)return [];
@@ -514,7 +521,7 @@ const DemoModel = (() => {
       const sig=signature(state,local,reference);
       const decision=state.decisions.find(d=>d.assetId===assetId&&d.signature===sig)||null;
       const pending=state.queue.find(q=>q.assetId===assetId&&q.status==="Pending")||null;
-      return [{assetId,local,reference,kind,changes,signature:sig,decision,pending,stale:Boolean(pending&&pending.signature!==sig)}];
+      return [{assetId,local,reference,kind,changes,signature:sig,decision,pending,authorityConflict:authorityConflict(local,reference),stale:Boolean(pending&&pending.signature!==sig)}];
     });
   }
   function findDifference(state,assetId){
@@ -540,6 +547,8 @@ const DemoModel = (() => {
     const d=findDifference(state,assetId);
     if(d.pending)throw new Error("This asset already has a pending item.");
     if(d.kind!=="Different")throw new Error("Unmatched records require investigation, not automatic creation or deletion.");
+    if(d.authorityConflict)throw new Error("Staff Directory owns this assignment. Reference values cannot overwrite the linked staff or site.");
+    normalize(state,d.local,Object.fromEntries(d.changes.map(c=>[c.field,c.after])));
     reason=rationale(reason);
     const q={id:id("queue"),assetId,status:"Pending",changes:copy(d.changes),signature:d.signature,baseline:snapshot(d.local),reference:snapshot(d.reference),reason,at:stamp()};
     state.queue.unshift(q);
@@ -558,6 +567,7 @@ const DemoModel = (() => {
     }
     if(!verified)throw new Error("Confirm that the fictional reference values were checked against reality.");
     if(!d||d.signature!==q.signature)throw new Error("Comparison changed since staging. Discard and review again.");
+    if(d.authorityConflict)throw new Error("Staff Directory owns this assignment. Reference correction blocked.");
     edit(state,q.assetId,Object.fromEntries(q.changes.map(c=>[c.field,c.after])),"Verified reference update",{...evidence,reason});
     q.status="Completed";q.resolutionReason=reason;q.resolvedAt=stamp();
     recordDecision(state,{...d,local:q.baseline,reference:q.reference},"Accepted Reference",reason);
@@ -575,10 +585,10 @@ const DemoModel = (() => {
       return {id:q.id,tag:q.baseline.tag,at:q.at,reason:q.reason,stale:!d||d.signature!==q.signature};
     });
     const countStatus=status=>assets.filter(a=>a.status===status).length;
-    const records=ds.map(d=>({assetId:d.assetId,tag:(d.local||d.reference).tag,name:(d.local||d.reference).name,kind:d.kind,localSite:d.local?.site??null,referenceSite:d.reference?.site??null,decision:d.decision?.choice??null,reason:d.decision?.reason??null,decisionAt:d.decision?.at??null,changes:d.changes,pending:Boolean(d.pending),stale:d.stale}));
+    const records=ds.map(d=>({assetId:d.assetId,tag:(d.local||d.reference).tag,name:(d.local||d.reference).name,kind:d.kind,localSite:d.local?.site??null,referenceSite:d.reference?.site??null,decision:d.decision?.choice??null,reason:d.decision?.reason??null,decisionAt:d.decision?.at??null,changes:d.changes,pending:Boolean(d.pending),authorityConflict:d.authorityConflict,stale:d.stale}));
     const events=state.events.filter(e=>[e.context,e.beforeContext,e.afterContext,e.recordedContext,e.comparison?.local,e.comparison?.reference].some(inSite));
     const counts={total:assets.length,available:countStatus("Available"),checkedOut:countStatus("Checked Out"),inRepair:countStatus("In Repair"),retired:countStatus("Retired"),assigned:assets.filter(a=>a.staffId).length,repairWithAssignee:assets.filter(a=>a.status==="In Repair"&&a.staffId).length};
-    const comparison=state.referenceAt?{referenceAt:state.referenceAt,discrepancies:ds.length,different:ds.filter(d=>d.kind==="Different").length,realityOnly:ds.filter(d=>d.kind==="Reality only").length,referenceOnly:ds.filter(d=>d.kind==="Reference only").length,awaitingOfficial:ds.filter(d=>d.decision?.choice==="Await Official Update").length,investigate:ds.filter(d=>d.decision?.choice==="Investigate").length,keepReality:ds.filter(d=>d.decision?.choice==="Keep Reality").length,unreviewed:ds.filter(d=>!d.decision&&!d.pending).length,records}:null;
+    const comparison=state.referenceAt?{referenceAt:state.referenceAt,discrepancies:ds.length,different:ds.filter(d=>d.kind==="Different").length,realityOnly:ds.filter(d=>d.kind==="Reality only").length,referenceOnly:ds.filter(d=>d.kind==="Reference only").length,awaitingOfficial:ds.filter(d=>d.decision?.choice==="Await Official Update").length,investigate:ds.filter(d=>d.decision?.choice==="Investigate").length,keepReality:ds.filter(d=>d.decision?.choice==="Keep Reality").length,unreviewed:ds.filter(d=>!d.decision&&!d.pending).length,authorityConflicts:ds.filter(d=>d.authorityConflict).length,records}:null;
     return freezeDeep(copy({demo:true,generatedAt:stamp(),site,scope:"Current inventory by actual site; comparisons and historical activity include either involved site. No historical reconstruction.",counts,comparison,queue:{pending:queue.length,stale:queue.filter(q=>q.stale).length,items:queue},health:{measured:null,confirmedServicePlans:null,reason:"Health and approved service-life evidence are not implemented in this web demo."},categories:categories.map(category=>({category,count:assets.filter(a=>a.category===category).length})),assets:assets.map(a=>context(state,a)),activity:{total:events.length,shown:Math.min(events.length,10),recent:events.slice(0,10)}}));
   }
   return {create,addStaff,addAsset,edit,note,correctNote,differences,operationalReport,review,stage,decide,requiredChecks,statuses,categories,fields};
