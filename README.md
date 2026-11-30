@@ -53,3 +53,9 @@ BM-01 model assertions: 22 passed in isolated JavaScript evaluation. Browser UI 
 The same model rules govern registration, manual edits and accepted reference corrections. Custody changes require confirmation of recovery from the previous holder and/or handover to the new holder. Availability requires a readiness confirmation; repair intake, site transfer, retirement and reactivation have explicit attestations and a reason. Category changes require a reason. Selecting a staff member never silently moves a device to that staff member's site. Repair may retain its assignee while the device is still with that person. Checks are illustrative operational attestations, not a live approval system. No actual evidence collection is implied. All actions remain temporary and fictional.
 
 BM-02 isolated model assertions: 28 passed. Browser and Windows runtime validation remain pending.
+
+## BM-04 — Device Journal & audit history (V6)
+
+Device notes and assignment notes are separate scopes. Assignment notes retain the staff, role and site at the time of writing; later assignments do not relabel them. Note corrections append a linked record and preserve the original. Asset mutations produce historical field changes and before/after context with the source and operational attestations. Staff registration and reconciliation decisions appear in Activity Log. Accepted reference decisions retain the original comparison baseline, not the post-update asset. Site filters use historical context and the audit export is explicitly scoped to the current filter. Records are frozen in the demo model, but there is no authenticated actor, persistent audit store or tamper-proof ledger. BM-03 offboarding remains intentionally excluded.
+
+BM-04 isolated model assertions: 26 passed. Browser rendering and Windows runtime not tested.
