@@ -77,3 +77,7 @@ BM-06 isolated assertions: 18 passed. No Windows or browser end-to-end validatio
 ## DP-01 — workspace refinement (V9)
 
 Compact navigation groups, site/search toolbar, inventory status/category filters and responsive inventory cards, collapsible discrepancy rows and a three-panel asset detail (Overview, Edit, Journal). Edit and journal drafts stay mounted when changing detail panels or journal filters. Notes are composed on demand. Demo reset controls are tucked away. Existing model, data authority, confirmation rules, history, and export semantics are unchanged. No additional dependencies or external assets.
+
+## DP-04 — welcoming workspace (V11)
+
+The browser demo now opens on an Overview with current-site inventory counts, an operational status distribution, and guided shortcuts to existing workflows. A warm neutral/green visual layer, lighter navigation, simpler page titles and lightweight overview transitions make the demo easier to explore. The overview uses the same operational report model; no new sample dataset, health measurements or historical trends are invented. Existing model, confirmation requirements, audit logic and export semantics are unchanged. The public redesign has not yet received browser end-to-end verification and does not include the unpublished local DP-01 fixes. Full Local App source remains separate.
