@@ -14,12 +14,13 @@ Then open `http://127.0.0.1:8080`. For GitHub Pages, publish the root of the mai
 
 ## Try the demo
 
+- Choose Empty workspace, add fictional staff, register a device and assign it to a staff member. The demo generates its own identifiers and example.invalid email addresses.
 - Open an asset, edit its device name, assignment or status, and see the automatically recorded field transitions.
 - Add two timestamped notes under different session names; both remain in the Device Journal.
 - Open Staff Directory and follow the linked devices.
 - In Reconciliation, stage a difference from the fictional reference snapshot. Open Tiger Update and confirm or discard the item. Staging does not mutate inventory; confirmation applies a pending item once. Stale staged values are blocked.
 - View Activity Log, basic fleet distribution and export a synthetic inventory summary.
-- Reload sample data or choose Empty workspace. All state is in memory and is reset on page reload.
+- Reload sample data or choose Empty workspace. Reset actions require confirmation. All state is in memory and is reset on page reload.
 
 ## Privacy and scope
 
@@ -29,7 +30,7 @@ This is a standalone **subset and adaptation**, not the complete original applic
 
 ## Validation
 
-The demo model was checked with 13 isolated assertions for synthetic/empty fixtures, append-only notes, automatic change history, no-op edits, assignment validation, comparison, staging, confirmation, repeat protection, stale changes and discard. JavaScript syntax was checked; browser end-to-end behavior still requires verification.
+The demo model was checked with 23 isolated assertions for synthetic/empty fixtures, generated identifiers, asset/staff creation, append-only notes, automatic change history, no-op edits, assignment validation, comparison, staging, confirmation, repeat protection, stale changes and discard. JavaScript syntax was checked; browser end-to-end behavior still requires verification.
 
 ## Full local edition
 
