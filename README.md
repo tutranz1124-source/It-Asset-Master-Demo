@@ -37,3 +37,7 @@ The demo model was checked with 23 isolated assertions for synthetic/empty fixtu
 A source-faithful Windows local-app candidate is maintained separately for private review. It uses the original PowerShell RPC server, frontend, and encrypted-vault persistence with a newly initialized empty database. It is not yet a public download. Public release requires source-level privacy review, authorization to distribute the code and bundled dependencies, and Windows runtime testing. This repository deliberately contains only the browser demo and its documentation, not the original private source or history.
 
 See [local release gates](LOCAL_RELEASE_CHECKLIST.md). The web edition remains the zero-install experience; its browser model is not the original backend.
+
+## Sample scenario (V3)
+
+12 fictional staff, 24 devices, two demo offices, five comparison differences, five timestamped sample notes, two illustrative change events and one pending review item. Reset restores this scenario. No real identities or hardware records are used.

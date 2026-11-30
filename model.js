@@ -15,28 +15,373 @@ const DemoModel = (() => {
     const state = {assets:[],staff:[],reference:[],events:[],queue:[]};
     if (!sample) return state;
     state.staff = [
-      {id:"DEMO-EMP-001",name:"Alex Example",email:"alex@example.invalid",role:"Designer",site:"Demo Office A"},
-      {id:"DEMO-EMP-002",name:"Morgan Example",email:"morgan@example.invalid",role:"3D Designer",site:"Demo Office A"},
-      {id:"DEMO-EMP-003",name:"Riley Example",email:"riley@example.invalid",role:"QA / Traffic",site:"Demo Office B"},
-      {id:"DEMO-EMP-004",name:"Casey Example",email:"casey@example.invalid",role:"Admin",site:"Demo Office B"}
+      {
+        "id": "DEMO-EMP-001",
+        "name": "Alex Example",
+        "email": "demo-001@example.invalid",
+        "role": "Designer",
+        "site": "Demo Office A"
+      },
+      {
+        "id": "DEMO-EMP-002",
+        "name": "Morgan Example",
+        "email": "demo-002@example.invalid",
+        "role": "3D Designer",
+        "site": "Demo Office A"
+      },
+      {
+        "id": "DEMO-EMP-003",
+        "name": "Riley Example",
+        "email": "demo-003@example.invalid",
+        "role": "QA / Traffic",
+        "site": "Demo Office B"
+      },
+      {
+        "id": "DEMO-EMP-004",
+        "name": "Casey Example",
+        "email": "demo-004@example.invalid",
+        "role": "Admin",
+        "site": "Demo Office B"
+      },
+      {
+        "id": "DEMO-EMP-005",
+        "name": "Jordan Example",
+        "email": "demo-005@example.invalid",
+        "role": "Art Director",
+        "site": "Demo Office A"
+      },
+      {
+        "id": "DEMO-EMP-006",
+        "name": "Taylor Example",
+        "email": "demo-006@example.invalid",
+        "role": "Retoucher",
+        "site": "Demo Office A"
+      },
+      {
+        "id": "DEMO-EMP-007",
+        "name": "Avery Example",
+        "email": "demo-007@example.invalid",
+        "role": "Designer",
+        "site": "Demo Office A"
+      },
+      {
+        "id": "DEMO-EMP-008",
+        "name": "Jamie Example",
+        "email": "demo-008@example.invalid",
+        "role": "UGC",
+        "site": "Demo Office B"
+      },
+      {
+        "id": "DEMO-EMP-009",
+        "name": "Drew Example",
+        "email": "demo-009@example.invalid",
+        "role": "QA / Traffic",
+        "site": "Demo Office B"
+      },
+      {
+        "id": "DEMO-EMP-010",
+        "name": "Quinn Example",
+        "email": "demo-010@example.invalid",
+        "role": "3D Designer",
+        "site": "Demo Office B"
+      },
+      {
+        "id": "DEMO-EMP-011",
+        "name": "Cameron Example",
+        "email": "demo-011@example.invalid",
+        "role": "Admin",
+        "site": "Demo Office B"
+      },
+      {
+        "id": "DEMO-EMP-012",
+        "name": "Robin Example",
+        "email": "demo-012@example.invalid",
+        "role": "Intern",
+        "site": "Demo Office A"
+      }
     ];
-    const rows = [
-      ["001","Studio laptop","Laptop","Demo Office A","DEMO-EMP-001","Checked Out","16 GB","512 GB"],
-      ["002","Creative workstation","PC","Demo Office A","DEMO-EMP-002","Checked Out","32 GB","1 TB"],
-      ["003","External display","Monitor","Demo Office A","DEMO-EMP-001","Checked Out","",""],
-      ["004","Spare laptop","Laptop","Demo Office A","","Available","16 GB","256 GB"],
-      ["005","Studio Mac","Mac Computer","Demo Office B","DEMO-EMP-003","Checked Out","16 GB","512 GB"],
-      ["006","USB headset","Audio Equipment","Demo Office B","DEMO-EMP-004","Checked Out","",""],
-      ["007","Repair laptop","Laptop","Demo Office B","","In Repair","8 GB","256 GB"],
-      ["008","Spare display","Monitor","Demo Office B","","Available","",""]
+    state.assets = [
+      {
+        "id": "DEMO-ASSET-001",
+        "tag": "DEMO-001",
+        "name": "Studio laptop",
+        "category": "Laptop",
+        "site": "Demo Office A",
+        "staffId": "DEMO-EMP-001",
+        "status": "Checked Out",
+        "ram": "16 GB",
+        "storage": "512 GB"
+      },
+      {
+        "id": "DEMO-ASSET-002",
+        "tag": "DEMO-002",
+        "name": "Creative workstation",
+        "category": "PC",
+        "site": "Demo Office A",
+        "staffId": "DEMO-EMP-002",
+        "status": "Checked Out",
+        "ram": "32 GB",
+        "storage": "1 TB"
+      },
+      {
+        "id": "DEMO-ASSET-003",
+        "tag": "DEMO-003",
+        "name": "External display",
+        "category": "Monitor",
+        "site": "Demo Office A",
+        "staffId": "DEMO-EMP-001",
+        "status": "Checked Out",
+        "ram": "",
+        "storage": ""
+      },
+      {
+        "id": "DEMO-ASSET-004",
+        "tag": "DEMO-004",
+        "name": "Spare laptop",
+        "category": "Laptop",
+        "site": "Demo Office A",
+        "staffId": "",
+        "status": "Available",
+        "ram": "16 GB",
+        "storage": "256 GB"
+      },
+      {
+        "id": "DEMO-ASSET-005",
+        "tag": "DEMO-005",
+        "name": "Studio Mac",
+        "category": "Mac Computer",
+        "site": "Demo Office B",
+        "staffId": "DEMO-EMP-003",
+        "status": "Checked Out",
+        "ram": "16 GB",
+        "storage": "512 GB"
+      },
+      {
+        "id": "DEMO-ASSET-006",
+        "tag": "DEMO-006",
+        "name": "USB headset",
+        "category": "Audio Equipment",
+        "site": "Demo Office B",
+        "staffId": "DEMO-EMP-004",
+        "status": "Checked Out",
+        "ram": "",
+        "storage": ""
+      },
+      {
+        "id": "DEMO-ASSET-007",
+        "tag": "DEMO-007",
+        "name": "Repair laptop",
+        "category": "Laptop",
+        "site": "Demo Office B",
+        "staffId": "",
+        "status": "In Repair",
+        "ram": "8 GB",
+        "storage": "256 GB"
+      },
+      {
+        "id": "DEMO-ASSET-008",
+        "tag": "DEMO-008",
+        "name": "Spare display",
+        "category": "Monitor",
+        "site": "Demo Office B",
+        "staffId": "",
+        "status": "Available",
+        "ram": "",
+        "storage": ""
+      },
+      {
+        "id": "DEMO-ASSET-009",
+        "tag": "DEMO-009",
+        "name": "Art direction workstation",
+        "category": "PC",
+        "site": "Demo Office A",
+        "staffId": "DEMO-EMP-005",
+        "status": "Checked Out",
+        "ram": "64 GB",
+        "storage": "2 TB"
+      },
+      {
+        "id": "DEMO-ASSET-010",
+        "tag": "DEMO-010",
+        "name": "Retouching laptop",
+        "category": "Laptop",
+        "site": "Demo Office A",
+        "staffId": "DEMO-EMP-006",
+        "status": "Checked Out",
+        "ram": "32 GB",
+        "storage": "1 TB"
+      },
+      {
+        "id": "DEMO-ASSET-011",
+        "tag": "DEMO-011",
+        "name": "Colour reference display",
+        "category": "Monitor",
+        "site": "Demo Office A",
+        "staffId": "DEMO-EMP-006",
+        "status": "Checked Out",
+        "ram": "",
+        "storage": ""
+      },
+      {
+        "id": "DEMO-ASSET-012",
+        "tag": "DEMO-012",
+        "name": "Design laptop",
+        "category": "Laptop",
+        "site": "Demo Office A",
+        "staffId": "DEMO-EMP-007",
+        "status": "Checked Out",
+        "ram": "16 GB",
+        "storage": "512 GB"
+      },
+      {
+        "id": "DEMO-ASSET-013",
+        "tag": "DEMO-013",
+        "name": "Media notebook",
+        "category": "Laptop",
+        "site": "Demo Office B",
+        "staffId": "DEMO-EMP-008",
+        "status": "Checked Out",
+        "ram": "16 GB",
+        "storage": "512 GB"
+      },
+      {
+        "id": "DEMO-ASSET-014",
+        "tag": "DEMO-014",
+        "name": "Traffic laptop",
+        "category": "Laptop",
+        "site": "Demo Office B",
+        "staffId": "DEMO-EMP-009",
+        "status": "Checked Out",
+        "ram": "8 GB",
+        "storage": "256 GB"
+      },
+      {
+        "id": "DEMO-ASSET-015",
+        "tag": "DEMO-015",
+        "name": "3D rendering PC",
+        "category": "PC",
+        "site": "Demo Office B",
+        "staffId": "DEMO-EMP-010",
+        "status": "Checked Out",
+        "ram": "64 GB",
+        "storage": "2 TB"
+      },
+      {
+        "id": "DEMO-ASSET-016",
+        "tag": "DEMO-016",
+        "name": "Admin laptop",
+        "category": "Laptop",
+        "site": "Demo Office B",
+        "staffId": "DEMO-EMP-011",
+        "status": "Checked Out",
+        "ram": "16 GB",
+        "storage": "512 GB"
+      },
+      {
+        "id": "DEMO-ASSET-017",
+        "tag": "DEMO-017",
+        "name": "Training notebook",
+        "category": "Laptop",
+        "site": "Demo Office A",
+        "staffId": "DEMO-EMP-012",
+        "status": "Checked Out",
+        "ram": "8 GB",
+        "storage": "256 GB"
+      },
+      {
+        "id": "DEMO-ASSET-018",
+        "tag": "DEMO-018",
+        "name": "Studio display",
+        "category": "Monitor",
+        "site": "Demo Office B",
+        "staffId": "DEMO-EMP-010",
+        "status": "Checked Out",
+        "ram": "",
+        "storage": ""
+      },
+      {
+        "id": "DEMO-ASSET-019",
+        "tag": "DEMO-019",
+        "name": "Spare headset",
+        "category": "Audio Equipment",
+        "site": "Demo Office A",
+        "staffId": "",
+        "status": "Available",
+        "ram": "",
+        "storage": ""
+      },
+      {
+        "id": "DEMO-ASSET-020",
+        "tag": "DEMO-020",
+        "name": "Spare Mac",
+        "category": "Mac Computer",
+        "site": "Demo Office A",
+        "staffId": "",
+        "status": "Available",
+        "ram": "16 GB",
+        "storage": "512 GB"
+      },
+      {
+        "id": "DEMO-ASSET-021",
+        "tag": "DEMO-021",
+        "name": "Retired notebook",
+        "category": "Laptop",
+        "site": "Demo Office B",
+        "staffId": "",
+        "status": "Retired",
+        "ram": "8 GB",
+        "storage": "128 GB"
+      },
+      {
+        "id": "DEMO-ASSET-022",
+        "tag": "DEMO-022",
+        "name": "Repair display",
+        "category": "Monitor",
+        "site": "Demo Office A",
+        "staffId": "",
+        "status": "In Repair",
+        "ram": "",
+        "storage": ""
+      },
+      {
+        "id": "DEMO-ASSET-023",
+        "tag": "DEMO-023",
+        "name": "Editing headset",
+        "category": "Audio Equipment",
+        "site": "Demo Office B",
+        "staffId": "DEMO-EMP-008",
+        "status": "Checked Out",
+        "ram": "",
+        "storage": ""
+      },
+      {
+        "id": "DEMO-ASSET-024",
+        "tag": "DEMO-024",
+        "name": "Spare workstation",
+        "category": "PC",
+        "site": "Demo Office B",
+        "staffId": "",
+        "status": "Available",
+        "ram": "32 GB",
+        "storage": "1 TB"
+      }
     ];
-    state.assets = rows.map(([n,name,category,site,staffId,status,ram,storage])=>({id:"DEMO-ASSET-"+n,tag:"DEMO-"+n,name,category,site,staffId,status,ram,storage}));
     state.reference=copy(state.assets);
-    // Simulated confirmed external values, intentionally different from working inventory.
+    // Fictional verified reference differences; never overwrite local records automatically.
     Object.assign(state.reference[3],{staffId:"DEMO-EMP-004",status:"Checked Out",site:"Demo Office B"});
     state.reference[6].status="Available";
+    state.reference[11].name="Design laptop — verified model";
+    state.reference[21].status="Available";
+    state.reference[23].name="Spare workstation — verified model";
     event(state,state.assets[0].id,"Note","Example: checked display and keyboard; no issues observed.",[],"Inspection");
+    event(state,state.assets[0].id,"Note","Example: user requested a follow-up on storage capacity.",[],"Follow-up");
     event(state,state.assets[6].id,"Note","Example: waiting for a replacement part.",[],"Repair follow-up");
+    event(state,state.assets[9].id,"Note","Example: review memory requirements before next workload change.",[],"Workload review");
+    event(state,state.assets[20].id,"Note","Example: retired device awaiting fictional disposal review.",[],"Retirement");
+    event(state,state.assets[14].id,"Change","Example: workstation allocation confirmed",[{field:"staffId",before:"",after:"DEMO-EMP-010"},{field:"status",before:"Available",after:"Checked Out"}]);
+    event(state,state.assets[10].id,"Change","Example: display assignment confirmed",[{field:"staffId",before:"",after:"DEMO-EMP-006"},{field:"status",before:"Available",after:"Checked Out"}]);
+    // One pending item illustrates the review queue without mutating working inventory.
+    stage(state,state.assets[6].id);
     return state;
   }
   function get(state, assetId) {
