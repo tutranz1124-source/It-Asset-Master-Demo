@@ -8,8 +8,21 @@ const DemoModel = (() => {
   const id = prefix => prefix + "-" + (++seq);
   const copy = x => JSON.parse(JSON.stringify(x));
   const stamp = () => new Date().toISOString();
-  function event(state, assetId, type, detail, changes = [], session = "") {
-    state.events.unshift({id:id("event"),assetId,type,detail,changes,session,at:stamp()});
+  // Store historical values, not pointers to mutable inventory or staff profiles.
+  const freezeDeep=v=>{
+    if(v&&typeof v==="object"&&!Object.isFrozen(v)){Object.values(v).forEach(freezeDeep);Object.freeze(v);}
+    return v;
+  };
+  function context(state,a){
+    if(!a)return null;
+    const p=state.staff.find(s=>s.id===a.staffId);
+    return {id:a.id,tag:a.tag,name:a.name,site:a.site,category:a.category,status:a.status,staffId:a.staffId||"",staffName:p?.name||"Unassigned",staffEmail:p?.email||"",staffRole:p?.role||""};
+  }
+  function event(state, assetId, type, detail, changes = [], session = "", meta = {}) {
+    const current=state.assets.find(a=>a.id===assetId);
+    const record=copy({id:id("event"),assetId,type,detail,changes:changes.map(c=>c.field==="staffId"?{...c,beforeLabel:state.staff.find(p=>p.id===c.before)?.name||"Unassigned",afterLabel:state.staff.find(p=>p.id===c.after)?.name||"Unassigned"}:c),session,at:stamp(),actor:"Demo operator",source:"Local demo",context:context(state,current),...meta});
+    state.events.unshift(freezeDeep(record));
+    return record;
   }
   function create(sample = true) {
     const state = {assets:[],staff:[],reference:[],events:[],queue:[],decisions:[],referenceAt:null};
@@ -374,11 +387,11 @@ const DemoModel = (() => {
     state.reference[11].name="Design laptop — verified model";
     state.reference[21].status="Available";
     state.reference[23].name="Spare workstation — verified model";
-    event(state,state.assets[0].id,"Note","Example: checked display and keyboard; no issues observed.",[],"Inspection");
-    event(state,state.assets[0].id,"Note","Example: user requested a follow-up on storage capacity.",[],"Follow-up");
-    event(state,state.assets[6].id,"Note","Example: waiting for a replacement part.",[],"Repair follow-up");
-    event(state,state.assets[9].id,"Note","Example: review memory requirements before next workload change.",[],"Workload review");
-    event(state,state.assets[20].id,"Note","Example: retired device awaiting fictional disposal review.",[],"Retirement");
+    note(state,state.assets[0].id,"Inspection","Example: checked display and keyboard; no issues observed.");
+    note(state,state.assets[0].id,"Follow-up","Example: user requested a follow-up on storage capacity.","Assignment");
+    note(state,state.assets[6].id,"Repair follow-up","Example: waiting for a replacement part.");
+    note(state,state.assets[9].id,"Workload review","Example: review memory requirements before next workload change.","Assignment");
+    note(state,state.assets[20].id,"Retirement","Example: retired device awaiting fictional disposal review.");
     event(state,state.assets[14].id,"Change","Example: workstation allocation confirmed",[{field:"staffId",before:"",after:"DEMO-EMP-010"},{field:"status",before:"Available",after:"Checked Out"}]);
     event(state,state.assets[10].id,"Change","Example: display assignment confirmed",[{field:"staffId",before:"",after:"DEMO-EMP-006"},{field:"status",before:"Available",after:"Checked Out"}]);
     // Deliberate one-sided records, after matched sample differences are configured.
@@ -420,6 +433,7 @@ const DemoModel = (() => {
     const n=nextDemoNumber(state.staff,"DEMO-EMP-","id");
     const s={id:"DEMO-EMP-"+n,name,email:"demo-"+n+"@example.invalid",role,site};
     state.staff.push(s);
+    event(state,null,"Staff","New fictional staff profile registered",[],"",{context:{id:s.id,name:s.name,site:s.site,staffEmail:s.email,staffRole:s.role},source:"Staff Directory"});
     return s;
   }
   function addAsset(state,input) {
@@ -428,9 +442,7 @@ const DemoModel = (() => {
     const a=normalize(state,initial,input);
     const evidence=operationEvidence(initial,a,input,true);
     state.assets.push(a);
-    event(state,a.id,"Created",evidence.reason||"New demo asset registered",fields.map(field=>({field,before:"",after:a[field]})));
-    state.events[0].operation=evidence.operation;
-    state.events[0].confirmed=evidence.confirmed;
+    event(state,a.id,"Created",evidence.reason||"New demo asset registered",fields.map(field=>({field,before:"",after:a[field]})),"",{source:"Asset Master",operation:evidence.operation,confirmed:evidence.confirmed,beforeContext:null,afterContext:context(state,a)});
     return a;
   }
   // A status label alone is not evidence of receipt, readiness or handover.
@@ -462,15 +474,26 @@ const DemoModel = (() => {
     const changes=fields.filter(k=>a[k]!==n[k]).map(k=>({field:k,before:a[k],after:n[k]}));
     if(!changes.length)return false;
     const proof=operationEvidence(a,n,evidence);
-    Object.assign(a,n);event(state,a.id,"Change",source+(proof.reason?": "+proof.reason:""),changes);
-    state.events[0].operation=proof.operation;
-    state.events[0].confirmed=proof.confirmed;
+    const beforeContext=context(state,a);
+    Object.assign(a,n);
+    event(state,a.id,"Change",proof.reason||"Record correction",changes,"",{source,operation:proof.operation,confirmed:proof.confirmed,beforeContext,afterContext:context(state,a)});
     return true;
   }
-  function note(state,assetId,session,detail) {
-    get(state,assetId);session=String(session).trim();detail=String(detail).trim();
+  function note(state,assetId,session,detail,scope="Device"){
+    const a=get(state,assetId);
+    session=String(session??"").trim();detail=String(detail??"").trim();
     if(!session||session.length>80||!detail||detail.length>1000)throw new Error("Enter a session title and note (up to 80 / 1,000 characters).");
-    event(state,assetId,"Note",detail,[],session);
+    if(!["Device","Assignment"].includes(scope))throw new Error("Invalid note scope.");
+    if(scope==="Assignment"&&!a.staffId)throw new Error("Assignment notes require an assigned staff member.");
+    return event(state,assetId,"Note",detail,[],session,{scope,source:"Device Journal"});
+  }
+  function correctNote(state,assetId,noteId,detail){
+    get(state,assetId);
+    const prior=state.events.find(e=>e.id===noteId&&e.assetId===assetId&&["Note","Correction"].includes(e.type));
+    if(!prior)throw new Error("Original note not found for this device.");
+    detail=String(detail??"").trim();
+    if(!detail||detail.length>1000)throw new Error("Enter a correction (1–1,000 characters).");
+    return event(state,assetId,"Correction",detail,[],prior.session,{scope:prior.scope||"Device",source:"Device Journal",corrects:prior.id,rootNoteId:prior.rootNoteId||prior.id,context:prior.context,recordedContext:context(state,get(state,assetId))});
   }
   const snapshot=a=>a?{id:a.id,tag:a.tag,...Object.fromEntries(fields.map(k=>[k,a[k]]))}:null;
   const signature=(state,a,r)=>JSON.stringify([state.referenceAt,snapshot(a),snapshot(r)]);
@@ -501,7 +524,9 @@ const DemoModel = (() => {
   }
   function recordDecision(state,d,choice,reason){
     const record={id:id("review"),assetId:d.assetId,tag:(d.local||d.reference).tag,kind:d.kind,choice,reason,signature:d.signature,at:stamp(),local:snapshot(d.local),reference:snapshot(d.reference)};
-    state.decisions.unshift(record);
+    state.decisions.unshift(freezeDeep(record));
+    const ref=d.local||d.reference;
+    event(state,d.assetId,"Review",reason,[],"",{source:"Reconciliation",operation:choice,decisionId:record.id,context:context(state,ref),comparison:{kind:d.kind,local:snapshot(d.local),reference:snapshot(d.reference)}});
     return record;
   }
   function review(state,assetId,choice,reason){
@@ -535,7 +560,7 @@ const DemoModel = (() => {
     if(!d||d.signature!==q.signature)throw new Error("Comparison changed since staging. Discard and review again.");
     edit(state,q.assetId,Object.fromEntries(q.changes.map(c=>[c.field,c.after])),"Verified reference update",{...evidence,reason});
     q.status="Completed";q.resolutionReason=reason;q.resolvedAt=stamp();
-    recordDecision(state,d,"Accepted Reference",reason);
+    recordDecision(state,{...d,local:q.baseline,reference:q.reference},"Accepted Reference",reason);
   }
-  return {create,addStaff,addAsset,edit,note,differences,review,stage,decide,requiredChecks,statuses,categories,fields};
+  return {create,addStaff,addAsset,edit,note,correctNote,differences,review,stage,decide,requiredChecks,statuses,categories,fields};
 })();
