@@ -18,7 +18,7 @@ Then open `http://127.0.0.1:8080`. For GitHub Pages, publish the root of the mai
 - Open an asset, edit its device name, assignment or status, and see the automatically recorded field transitions.
 - Add two timestamped notes under different session names; both remain in the Device Journal.
 - Open Staff Directory and follow the linked devices.
-- In Reconciliation, stage a difference from the fictional reference snapshot. Open Tiger Update and confirm or discard the item. Staging does not mutate inventory; confirmation applies a pending item once. Stale staged values are blocked.
+- In Reconciliation, inspect matched differences and records present on only one side. Record Keep Reality, Await Official Update or Investigate with a reason, or stage a matched reference correction. Tiger Update requires a separate verification and reason to apply. Both snapshots are checked for staleness. Unmatched rows never create or delete assets automatically.
 - View Activity Log, basic fleet distribution and export a synthetic inventory summary.
 - Reload sample data or choose Empty workspace. Reset actions require confirmation. All state is in memory and is reset on page reload.
 
@@ -34,10 +34,16 @@ The demo model was checked with 23 isolated assertions for synthetic/empty fixtu
 
 ## Full local edition
 
-A source-faithful Windows local-app candidate is maintained separately for private review. It uses the original PowerShell RPC server, frontend, and encrypted-vault persistence with a newly initialized empty database. It is not yet a public download. Public release requires source-level privacy review, authorization to distribute the code and bundled dependencies, and Windows runtime testing. This repository deliberately contains only the browser demo and its documentation, not the original private source or history.
+A source-faithful Windows local-app candidate is maintained separately for private review. It uses the original PowerShell RPC server, frontend, and encrypted-vault persistence with a newly initialized fictional or empty database. It is not yet a public download. Public release requires source-level privacy review, authorization to distribute the code and bundled dependencies, and Windows runtime testing. This repository deliberately contains only the browser demo and its documentation, not the original private source or history.
 
 See [local release gates](LOCAL_RELEASE_CHECKLIST.md). The web edition remains the zero-install experience; its browser model is not the original backend.
 
 ## Sample scenario (V3)
 
 12 fictional staff, 24 devices, two demo offices, five comparison differences, five timestamped sample notes, two illustrative change events and one pending review item. Reset restores this scenario. No real identities or hardware records are used.
+
+## BM-01 — data authority (V4)
+
+A reference snapshot is explicitly distinguished from operating reality. Decisions are recorded against the two observed snapshots, with timestamps and reasons. A keep/await/investigate decision does not remove an actual discrepancy or mutate inventory. Pending corrections cannot be applied without explicit verification, a reason and unchanged comparison data. Both one-sided cases are visible; registration or disposal of unmatched assets is deliberately outside this demo's reconciliation actions. The sample has five matched differences plus two unmatched records (one each direction). The empty workspace has no reference snapshot, so absence is not misrepresented as a discrepancy. This is a demonstration, not a real approval system.
+
+BM-01 model assertions: 22 passed in isolated JavaScript evaluation. Browser UI and Windows runtime were not exercised.
