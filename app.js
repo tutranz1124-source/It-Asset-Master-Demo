@@ -429,5 +429,46 @@ $("#search").addEventListener("input",e=>{query=e.target.value;$("#workspace").i
 $("#site").addEventListener("change",e=>{site=e.target.value;render()});
 $("#create-dialog").addEventListener("close",()=>{if($("#create-dialog").open)return;const saved=createOpener;createOpener=null;restoreFocus(saved,$("#detail").open?$("#detail").querySelector('.detail-tabs .btn.active'):$("#workspace"));});
 $("#detail").addEventListener("close",()=>{if($("#detail").open)return;selected=null;error="";clearTimeout(detailFeedbackTimer);const saved=detailOpener;detailOpener=null;restoreFocus(saved,$("#workspace"));});
+// Responsive disclosure: one navigation tree for desktop and compact screens.
+// The unenhanced navigation remains visible if JavaScript/media-query support is unavailable.
+function setupCompactNavigation(){
+ const toggle=$("#compact-nav-toggle"),sidebar=$("#workspace-navigation");
+ if(!toggle||!sidebar||typeof window.matchMedia!=="function")return;
+ const compact=window.matchMedia("(max-width: 900px)");
+ const setExpanded=expanded=>{
+  toggle.setAttribute("aria-expanded",String(expanded));
+  sidebar.dataset.expanded=String(expanded);
+ };
+ const sync=()=>{
+  if(compact.matches){
+   toggle.hidden=false;
+   setExpanded(sidebar.contains(document.activeElement));
+  }else{
+   const hadToggleFocus=document.activeElement===toggle;
+   setExpanded(true);toggle.hidden=true;
+   if(hadToggleFocus)sidebar.querySelector('[aria-current="page"]')?.focus({preventScroll:true});
+  }
+ };
+ toggle.addEventListener("click",()=>{
+  if(compact.matches)setExpanded(toggle.getAttribute("aria-expanded")!=="true");
+ });
+ sidebar.addEventListener("keydown",e=>{
+  if(e.key!=="Escape"||!compact.matches||toggle.getAttribute("aria-expanded")!=="true")return;
+  e.preventDefault();setExpanded(false);toggle.focus({preventScroll:true});
+ });
+ toggle.addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&compact.matches&&toggle.getAttribute("aria-expanded")==="true"){e.preventDefault();setExpanded(false);}
+ });
+ // Runs after the existing delegated navigation handler; only collapse on a successful navigation.
+ document.addEventListener("click",e=>{
+  const button=e.target.closest?.("#workspace-navigation button[data-view]");
+  if(!button||!compact.matches||button.getAttribute("aria-current")!=="page")return;
+  setExpanded(false);window.scrollTo(0,0);$("#workspace").focus({preventScroll:true});
+ });
+ if(typeof compact.addEventListener==="function")compact.addEventListener("change",sync);
+ else if(typeof compact.addListener==="function")compact.addListener(sync);
+ sync();
+}
 render();
+setupCompactNavigation();
 })();
