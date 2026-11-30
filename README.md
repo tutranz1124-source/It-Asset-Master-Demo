@@ -1,0 +1,32 @@
+# IT Asset Master — public interactive demo
+
+A small, independent browser adaptation of an offline IT asset management application. It demonstrates selected workflows from the original project: Asset Master, Staff Directory, Device Journal, Activity Log, Reality vs. AssetTiger reconciliation, Tiger Update, and basic fleet distribution.
+
+## Run
+
+Open `index.html` through a static web server. No installation, PowerShell backend, credentials, API keys or cloud service is required.
+
+```sh
+python -m http.server 8080 --bind 127.0.0.1
+```
+
+Then open `http://127.0.0.1:8080`. For GitHub Pages, publish the root of the main branch.
+
+## Try the demo
+
+- Open an asset, edit its device name, assignment or status, and see the automatically recorded field transitions.
+- Add two timestamped notes under different session names; both remain in the Device Journal.
+- Open Staff Directory and follow the linked devices.
+- In Reconciliation, stage a difference from the fictional reference snapshot. Open Tiger Update and confirm or discard the item. Staging does not mutate inventory; confirmation applies a pending item once. Stale staged values are blocked.
+- View Activity Log, basic fleet distribution and export a synthetic inventory summary.
+- Reload sample data or choose Empty workspace. All state is in memory and is reset on page reload.
+
+## Privacy and scope
+
+Every default record is fictional, with DEMO-prefixed identifiers, example.invalid emails, and generic demo offices. No company records, private repository history, credentials, production files, encrypted vaults or internal configuration were copied. Do not enter real employee information. The site has no backend or external service integration; the Content Security Policy blocks network connections. The export action saves a local JSON summary only.
+
+This is a standalone **subset and adaptation**, not the complete original application or an authoritative implementation of its business rules. The original PowerShell RPC server, encrypted persistence, import contracts, full lifecycle/workload policy evaluation, backups, and administrative tooling are intentionally excluded. Health remains unknown and service-life plans unconfirmed when no evidence exists. Reconciliation staging here is a simplified demo interaction, not a claim that the original workflows are identical.
+
+## Validation
+
+The demo model was checked with 13 isolated assertions for synthetic/empty fixtures, append-only notes, automatic change history, no-op edits, assignment validation, comparison, staging, confirmation, repeat protection, stale changes and discard. JavaScript syntax was checked; browser end-to-end behavior still requires verification.
