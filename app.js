@@ -2,7 +2,7 @@
 (() => {
 const M=DemoModel;
 let reportSnapshot=null,assetStatus="All",assetCategory="All",reconcileKind="All",detailTab="overview";
-let state=M.create(),view="assets",selected=null,query="",site="All sites",queueFilter="All",journalFilter="All",activityFilter="All",error="";
+let state=M.create(),view="overview",selected=null,query="",site="All sites",queueFilter="All",journalFilter="All",activityFilter="All",error="";
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const h=esc;
@@ -79,23 +79,48 @@ function readEvidence(form){
 }
 function render(){
  $("#banner").textContent=state.assets.length?"Sample workspace · session only":"Empty workspace · session only";
- $("#workspace-name").textContent=({assets:"Asset Master",staff:"Staff Directory",reconcile:"Reconciliation",queue:"Tiger Update",activity:"Activity Log",fleet:"Fleet Intelligence",report:"Operational Reporting"})[view];
- document.querySelectorAll("[data-view]").forEach(b=>{const active=b.dataset.view===view;b.setAttribute("aria-current",active?"page":"false");});
- $("#workspace").innerHTML=({assets:assetsView,staff:staffView,reconcile:reconcileView,queue:queueView,activity:activityView,fleet:fleetView,report:reportView}[view])();
+ $("#workspace-name").textContent=({overview:"Overview",assets:"Devices",staff:"People",reconcile:"Compare records",queue:"Review updates",activity:"Activity",fleet:"Fleet overview",report:"Reports"})[view];
+ document.querySelectorAll(".sidebar [data-view]").forEach(b=>{const active=b.dataset.view===view;b.setAttribute("aria-current",active?"page":"false");});
+ $("#workspace").innerHTML=({overview:overviewView,assets:assetsView,staff:staffView,reconcile:reconcileView,queue:queueView,activity:activityView,fleet:fleetView,report:reportView}[view])();
  $("#notice").textContent=error;
- $("#search").value=query;$("#search").disabled=["report","fleet"].includes(view);$("#search").placeholder=$("#search").disabled?"Site-wide view":"Asset, person, status…";$("#site").value=site;
+ $("#search").value=query;$("#search").disabled=["overview","report","fleet"].includes(view);$("#search").placeholder=$("#search").disabled?"Site-wide view":"Asset, person, status…";$("#site").value=site;
  renderDetail();
 }
+
+function overviewView(){
+ const report=M.operationalReport(state,site),c=report.counts;
+ const icons={
+ device:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/>',
+ people:'<circle cx="12" cy="8" r="3.5"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
+ ready:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m8 12 3 3 5-6"/>',
+ repair:'<path d="M12 3v11m0 4v2M4 20h16"/>',
+ compare:'<path d="M3 8h17m-4-4 4 4-4 4M21 16H4m4-4-4 4 4 4"/>',
+ history:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ chart:'<path d="M3 20h18M6 16V9m6 7V4m6 12v-5"/>'
+ };
+ const icon=k=>'<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+icons[k]+'</svg>';
+ const stat=(k,label,n,desc)=>'<div class="home-stat"><span class="home-stat-icon">'+icon(k)+'</span><span>'+h(label)+'</span><strong>'+h(n)+'</strong><small>'+h(desc)+'</small></div>';
+ const link=(k,target,label,desc)=>'<button class="home-link" type="button" data-view="'+target+'"><span class="home-link-icon">'+icon(k)+'</span><span class="home-link-text"><strong>'+h(label)+'</strong><small>'+h(desc)+'</small></span><span class="home-arrow" aria-hidden="true">→</span></button>';
+ const breakdown=[["available","Available",c.available],["checked","Checked out",c.checkedOut],["repair","In repair",c.inRepair],["retired","Retired",c.retired]];
+ const chart='<div class="home-chart" aria-hidden="true">'+breakdown.filter(x=>x[2]>0).map(([k,label,n])=>'<span class="home-segment '+k+'" style="flex:'+n+'"></span>').join("")+'</div><div class="home-legend">'+breakdown.map(([k,label,n])=>'<div><span class="home-dot '+k+'" aria-hidden="true"></span>'+h(label)+'<strong>'+h(n)+'</strong></div>').join("")+'</div>';
+ const artwork='<div class="home-art" aria-hidden="true"><svg viewBox="0 0 240 180" fill="none"><circle cx="123" cy="90" r="76" fill="#d8e7d4"/><rect x="30" y="30" width="158" height="105" rx="14" fill="#fff" stroke="#91ad93" stroke-width="2"/><rect x="42" y="43" width="134" height="76" rx="7" fill="#edf4eb"/><rect x="55" y="57" width="45" height="48" rx="6" fill="#c0d6bb"/><rect x="110" y="57" width="53" height="11" rx="5" fill="#9fbfa1"/><rect x="110" y="76" width="40" height="7" rx="3" fill="#c6d9c3"/><rect x="110" y="90" width="49" height="7" rx="3" fill="#c6d9c3"/><path d="M109 135v17m-28 0h56" stroke="#73967a" stroke-width="4" stroke-linecap="round"/><rect x="159" y="99" width="56" height="67" rx="11" fill="#fff" stroke="#91ad93" stroke-width="2"/><circle cx="187" cy="127" r="13" fill="#d7e7d3"/><path d="m181 127 4 4 8-9" stroke="#537e5d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="173" y="148" width="28" height="5" rx="2.5" fill="#b4cdb1"/></svg></div>';
+ return '<section class="home-hero"><div class="home-hero-copy"><div class="home-kicker">YOUR IT WORKSPACE</div><h1>Everything in its place.</h1><p>Keep track of your devices, the people using them and the changes that matter.</p><div class="actions"><button type="button" class="btn primary" data-view="assets">Explore devices →</button>'+button("Add a device","create-asset","","secondary")+'</div></div>'+artwork+'</section>'+
+ '<div class="home-metrics">'+stat("device","Devices",c.total,"In this location")+stat("people","Assigned",c.assigned,"Linked to a person")+stat("ready","Available",c.available,"Ready to use")+stat("repair","In repair",c.inRepair,"Needs attention")+'</div>'+
+ '<div class="home-grid"><section class="home-panel"><h2>Where things stand</h2><p>Device status · '+h(report.site)+'</p>'+chart+(c.total?'':'<p class="home-tip">No devices here yet. Add one to get started.</p>')+'<p class="home-tip">Assigned includes devices in repair that still have a holder.</p></section>'+
+ '<section class="home-panel"><h2>What would you like to do?</h2><p>Explore the everyday workflows.</p><div class="home-links">'+link("people","staff","Find a person","See who is using each device")+link("compare","reconcile","Compare records","Review differences with the reference inventory")+link("history","activity","See recent activity","Follow notes and changes")+link("chart","fleet","Explore your fleet","See the mix of devices")+'</div></section></div>'+
+ '<p class="home-tip">This interactive demo uses fictional records. Changes last for this browser session only.</p>';
+}
+
 function assetsView(){
  const all=state.assets.filter(inSite),shown=all.filter(a=>(assetStatus==="All"||a.status===assetStatus)&&(assetCategory==="All"||a.category===assetCategory)&&matches(a.tag,a.name,a.category,a.site,a.status,staffName(a.staffId)));
- return '<div class="section-head"><div><h1>Asset Master</h1><p>Working inventory, linked staff and device history in one place.</p></div>'+'<div class="actions head-actions">'+button("Export site inventory","export","","secondary")+button("+ Register asset","create-asset","","primary")+'</div>'+'</div>'+
+ return '<div class="section-head"><div><h1>Devices</h1><p>Find a device, see who uses it, or update its details.</p></div>'+'<div class="actions head-actions">'+button("Export site inventory","export","","secondary")+button("+ Register asset","create-asset","","primary")+'</div>'+'</div>'+
  '<div class="metrics">'+card("Total assets",all.length,"Current site selection")+card("Assigned",all.filter(a=>a.staffId).length,"Includes assigned repairs")+card("Available",all.filter(a=>a.status==="Available").length,"Ready for allocation")+card("In repair",all.filter(a=>a.status==="In Repair").length,"Requires attention")+'</div>'+
  '<section class="panel inventory-panel"><div class="panel-head"><div><h2>Inventory</h2><small>'+shown.length+' of '+all.length+' devices · current site</small></div><div class="filter-group">'+filter("Status","asset-status",["All",...M.statuses],assetStatus)+filter("Category","asset-category",["All",...M.categories],assetCategory)+button("Clear","clear-filters","","ghost")+'</div></div>'+
  (shown.length?table(["Device / asset tag","Assigned user","Site","Status",""],shown.map(a=>row(['<div class="device-cell"><span class="device-icon" aria-hidden="true">'+({"Laptop":"▱","PC":"▣","Mac Computer":"▱","Monitor":"▤","Audio Equipment":"♫"}[a.category]||"▣")+'</span><div><button class="link-button" data-action="detail" data-id="'+h(a.id)+'">'+h(a.name)+'</button><small><span class="mono">'+h(a.tag)+'</span> · '+h(a.category)+'</small></div></div>',a.staffId?person(staffName(a.staffId)):'<span class="subtle">Unassigned</span>',h(a.site),pill(a.status),button("View","detail",a.id,"ghost")])),"inventory-table"):empty("No matching assets. Clear filters or register a fictional device."))+'</section>';
 }
 function staffView(){
  const shown=state.staff.filter(s=>inSite(s)&&matches(s.name,s.email,s.role,s.site));
- return '<div class="section-head"><div><h1>Staff Directory</h1><p>Find a person and inspect their linked devices without changing tabs.</p></div>'+button("Add staff","create-staff","","primary")+'</div><section class="panel">'+(shown.length?table(["Staff member","Role","Site","Assigned assets"],shown.map(s=>row([person(s.name,s.email),h(s.role),h(s.site),state.assets.filter(a=>a.staffId===s.id).map(a=>button(a.tag+" · "+a.name,"detail",a.id,"secondary")).join(" ")||"None"]))):empty("No staff profiles in this view."))+'</section>';
+ return '<div class="section-head"><div><h1>People</h1><p>See your team and the devices they use.</p></div>'+button("Add staff","create-staff","","primary")+'</div><section class="panel">'+(shown.length?table(["Staff member","Role","Site","Assigned assets"],shown.map(s=>row([person(s.name,s.email),h(s.role),h(s.site),state.assets.filter(a=>a.staffId===s.id).map(a=>button(a.tag+" · "+a.name,"detail",a.id,"secondary")).join(" ")||"None"]))):empty("No staff profiles in this view."))+'</section>';
 }
 function comparisonVisible(d){
  const records=[d.local,d.reference].filter(Boolean);
@@ -109,7 +134,7 @@ function reconcileView(){
  const history=state.decisions.filter(d=>comparisonVisible({local:d.local,reference:d.reference,kind:d.kind,decision:d}));
  const count=k=>all.filter(d=>d.kind===k).length;
  const pendingOfficial=all.filter(d=>d.decision?.choice==="Await Official Update").length;
- return '<div class="section-head"><div><h1>Reality vs. AssetTiger</h1><p>Compare, verify and record a decision. Neither source automatically overwrites the other.</p></div></div>'+
+ return '<div class="section-head"><div><h1>Compare records</h1><p>Check your inventory against the AssetTiger reference. Nothing changes until you review it.</p></div></div>'+
  '<div class="callout neutral">'+(state.referenceAt?'Fictional reference snapshot: '+h(time(state.referenceAt))+' · No live connection or write-back.':'No reference snapshot loaded. Absence of a snapshot is not evidence of a missing device.')+'</div>'+
  '<div class="metrics">'+card("Different",count("Different"),"Matched identities with field differences")+card("Reality only",count("Reality only"),"Missing from reference")+card("Reference only",count("Reference only"),"Requires investigation")+card("Awaiting official update",pendingOfficial,"Still different; not resolved")+'</div>'+
  '<section class="panel"><div class="panel-head"><div><h2>Current comparison</h2><small>'+ds.length+' of '+all.length+' records</small></div>'+filter("Show","reconcile-kind",["All","Different","Reality only","Reference only","Authority conflict"],reconcileKind)+'</div>'+
@@ -122,7 +147,7 @@ function reconcileView(){
 }
 function queueView(){
  const list=state.queue.filter(q=>(queueFilter==="All"||q.status===queueFilter)&&comparisonVisible({local:asset(q.assetId)||q.baseline,reference:q.reference,kind:q.status}));
- return '<div class="section-head"><div><h1>Tiger Update</h1><p>Apply verified reference corrections to the working inventory only. This is not an external approval or write-back.</p></div></div><div class="tabs">'+["All","Pending","Completed","Discarded"].map(s=>'<button class="btn '+(s===queueFilter?"active":"secondary")+'" data-action="queue-filter" data-id="'+s+'">'+s+'</button>').join("")+'</div><section class="panel">'+(list.length?list.map(q=>{
+ return '<div class="section-head"><div><h1>Review updates</h1><p>Confirm proposed corrections before applying them to your inventory. No changes are sent to AssetTiger.</p></div></div><div class="tabs">'+["All","Pending","Completed","Discarded"].map(s=>'<button class="btn '+(s===queueFilter?"active":"secondary")+'" data-action="queue-filter" data-id="'+s+'">'+s+'</button>').join("")+'</div><section class="panel">'+(list.length?list.map(q=>{
  const r=asset(q.assetId)||q.baseline,d=M.differences(state).find(x=>x.assetId===q.assetId),stale=q.status==="Pending"&&(!d||d.signature!==q.signature);
  return '<article class="record"><div class="record-top"><div><strong>'+h(r.tag+" · "+r.name)+'</strong><small>'+h(time(q.at))+'</small></div>'+pill(q.status)+'</div>'+changes(q.changes)+'<p class="note-text">Staging reason: '+h(q.reason)+'</p>'+(q.resolutionReason?'<p class="note-text">Decision: '+h(q.resolutionReason)+'</p><small>'+h(time(q.resolvedAt))+'</small>':"")+(stale?'<div class="callout">Stale comparison. Discard and review again.</div>':"")+(q.status==="Pending"?'<div class="actions">'+button("Discard","discard",q.id,"secondary")+(!stale?button("Verify & apply","apply",q.id,"primary"):"")+'</div>':"")+'</article>';
  }).join(""):empty("No review items. Stage a matched difference from Reconciliation."))+'</section>';
@@ -161,7 +186,7 @@ function eventCard(e,includeAsset=false){
 }
 function activityView(){
  const es=state.events.filter(e=>eventVisible(e)&&(activityFilter==="All"||eventKind(e)===activityFilter));
- return '<div class="section-head"><div><h1>Activity Log</h1><p>Recorded operations, journal entries and review decisions. Filter using the site at the time of the event.</p></div>'+button("Export audit","export-audit","","secondary")+'</div>'+
+ return '<div class="section-head"><div><h1>Activity</h1><p>Recorded operations, journal entries and review decisions. Filter using the site at the time of the event.</p></div>'+button("Export audit","export-audit","","secondary")+'</div>'+
  '<div class="tabs">'+["All","Note","Change","Created","Review","Staff"].map(k=>button(k==="Note"?"Notes":k==="Change"?"Changes":k,"activity-filter",k,k===activityFilter?"active":"secondary")).join("")+'</div><section class="panel">'+(es.length?es.map(e=>eventCard(e,true)).join(""):empty("No recorded activity in this view."))+'</section>';
 }
 function openCorrection(id){
@@ -183,7 +208,7 @@ function reportView(){
  const scope='<div class="report-meta"><strong>'+h(report.site)+'</strong><small>Generated '+h(time(report.generatedAt))+' · Current session, not a historical reconstruction</small><small>Inventory uses actual site. Comparisons and activity include either involved site; site totals may overlap.</small></div>';
  const comparison=d?'<div class="metrics">'+card("Different",d.different,"Matched identities")+card("Reality only",d.realityOnly,"Absent from reference")+card("Reference only",d.referenceOnly,"Verify existence")+card("Await official update",d.awaitingOfficial,"Still discrepancies")+'</div><p class="subtle report-caption">Reference captured '+h(time(d.referenceAt))+' · '+d.discrepancies+' outstanding comparison records · '+d.unreviewed+' without a current decision</p>': '<div class="callout">No reference snapshot loaded. Alignment is unknown, not zero discrepancies.</div>';
  const issues=d&&d.records.length?table(["Asset","Comparison","Sites (reality / reference)","Decision / follow-up"],d.records.map(x=>row(['<strong>'+h(x.tag)+'</strong><small>'+h(x.name)+'</small>',pill(x.kind),h((x.localSite||"—")+" / "+(x.referenceSite||"—")),pill(x.stale?"Stale queue":x.pending?"Pending review":x.decision||"Not reviewed")+(x.authorityConflict?'<small>Staff Directory authority conflict</small>':"")+(x.reason?'<small>'+h(x.reason)+'</small>':"")]))):empty(d?"No outstanding differences in this site scope.":"No comparison available.");
- return '<div class="section-head"><div><h1>Operational Reporting</h1><p>Current inventory, outstanding discrepancies and recorded changes.</p></div>'+button("Export report","export-report","","primary")+'</div>'+scope+
+ return '<div class="section-head"><div><h1>Reports</h1><p>Current inventory, outstanding discrepancies and recorded changes.</p></div>'+button("Export report","export-report","","primary")+'</div>'+scope+
  '<div class="metrics">'+card("Total inventory",c.total,"Actual device site")+card("Ready for allocation",c.available,"Available only")+card("Assigned devices",c.assigned,"Includes assigned repair devices")+card("In repair",c.inRepair,c.repairWithAssignee+" still assigned")+'</div>'+
  '<section class="panel"><div class="panel-head"><h2>Inventory by operational status</h2></div>'+table(["Status","Devices"],summaryRows.map(([label,n])=>row([pill(label),h(n)])))+'</section>'+
  '<section class="panel report-panel"><div class="panel-head"><h2>Reference alignment</h2></div>'+comparison+issues+'</section>'+
@@ -196,7 +221,7 @@ function exportReport(){
  const url=URL.createObjectURL(new Blob([JSON.stringify(reportSnapshot,null,2)],{type:"application/json"}));
  const link=document.createElement("a");link.href=url;link.download="synthetic-operational-report.json";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-function fleetView(){const all=state.assets.filter(inSite);return '<div class="section-head"><div><h1>Fleet Intelligence</h1><p>Demo inventory distribution. No physical health measurements or confirmed service-life plans are supplied.</p></div></div><div class="metrics">'+card("Computers",all.filter(a=>["Laptop","Mac Computer","PC"].includes(a.category)).length,"Laptop, Mac and PC")+card("Monitors",all.filter(a=>a.category==="Monitor").length,"Display equipment")+card("Audio",all.filter(a=>a.category==="Audio Equipment").length,"Audio equipment")+card("Health","Unknown","No measurement evidence")+'</div><section class="panel"><div class="panel-head"><h2>Category distribution</h2></div>'+M.categories.map(c=>{const n=all.filter(a=>a.category===c).length;return '<div class="bar-row"><span>'+h(c)+'</span><div class="bar"><i style="width:'+(all.length?n/all.length*100:0)+'%"></i></div><strong>'+n+'</strong></div>';}).join("")+'<div class="callout">Lifecycle and health scoring are not simulated. The full internal system has additional evaluation and planning logic.</div></section>'}
+function fleetView(){const all=state.assets.filter(inSite);return '<div class="section-head"><div><h1>Fleet overview</h1><p>Demo inventory distribution. No physical health measurements or confirmed service-life plans are supplied.</p></div></div><div class="metrics">'+card("Computers",all.filter(a=>["Laptop","Mac Computer","PC"].includes(a.category)).length,"Laptop, Mac and PC")+card("Monitors",all.filter(a=>a.category==="Monitor").length,"Display equipment")+card("Audio",all.filter(a=>a.category==="Audio Equipment").length,"Audio equipment")+card("Health","Unknown","No measurement evidence")+'</div><section class="panel"><div class="panel-head"><h2>Category distribution</h2></div>'+M.categories.map(c=>{const n=all.filter(a=>a.category===c).length;return '<div class="bar-row"><span>'+h(c)+'</span><div class="bar"><i style="width:'+(all.length?n/all.length*100:0)+'%"></i></div><strong>'+n+'</strong></div>';}).join("")+'<div class="callout">Lifecycle and health scoring are not simulated. The full internal system has additional evaluation and planning logic.</div></section>'}
 function updateDetailTab(){
  document.querySelectorAll("[data-detail-panel]").forEach(p=>p.hidden=p.dataset.detailPanel!==detailTab);
  document.querySelectorAll('[data-action="detail-tab"]').forEach(b=>{const active=b.dataset.id===detailTab;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));});
@@ -284,7 +309,7 @@ document.addEventListener("change",e=>{
  const form=e.target.closest("form");
  if(form&&["edit-form","create-form"].includes(form.id)&&["staffId","status","site","category"].includes(e.target.name)){syncAssignment(form,e.target.name);refreshEvidence(form);}
 });
-$("#search").addEventListener("input",e=>{query=e.target.value;$("#workspace").innerHTML=({assets:assetsView,staff:staffView,reconcile:reconcileView,queue:queueView,activity:activityView,fleet:fleetView,report:reportView}[view])()});
+$("#search").addEventListener("input",e=>{query=e.target.value;$("#workspace").innerHTML=({overview:overviewView,assets:assetsView,staff:staffView,reconcile:reconcileView,queue:queueView,activity:activityView,fleet:fleetView,report:reportView}[view])()});
 $("#site").addEventListener("change",e=>{site=e.target.value;render()});
 $("#detail").addEventListener("close",()=>{selected=null;error="";});
 render();
