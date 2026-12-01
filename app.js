@@ -3,6 +3,7 @@
 const M=DemoModel;
 let inventoryLayout="cards";
 let businessGuide=null;
+let continuousWorkday=false;
 let completedCases=new Map();
 let detailOpener=null,createOpener=null,feedbackTimer=null,detailFeedbackTimer=null;
 let reportSnapshot=null,assetStatus="All",assetCategory="All",reconcileKind="All",detailTab="overview";
@@ -322,6 +323,42 @@ function updateGuideMilestones(){
  }else if(!maintenance){if(!p.keep||!p.applied)businessGuide.reportViewed=false;else if(view==="report"&&site==="All sites")businessGuide.reportViewed=true;}
  rememberCompletedCase();
 }
+// Sequence is presentation state only: the existing guide evaluators own completion.
+function nextWorkdayCase(){
+ return workdayCases.find(c=>!completedCases.has(c.kind))||null;
+}
+function workdayReady(kind){
+ return Boolean(({inventory:guideReadiness,onboarding:onboardingReadiness,maintenance:maintenanceReadiness,return:returnReadiness})[kind]?.());
+}
+function workdayAction(){
+ const p=guideProgress();
+ if(businessGuide&&(!p?.complete||p.blocked)){openBusinessStep();return;}
+ rememberCompletedCase();
+ const next=nextWorkdayCase();
+ if(!next){businessGuide=null;continuousWorkday=false;openManagementReview();return;}
+ if(!workdayReady(next.kind)){
+  error="The next case ("+next.title+") needs its original fictional records. Review the workspace or explicitly reload sample data. No records were reset.";
+  $("#notice").textContent=error;
+  $("#notice").scrollIntoView({block:"nearest"});
+  return;
+ }
+ businessGuide=null;
+ continuousWorkday=true;
+ startBusinessGuide(next.kind);
+}
+function startWorkday(){
+ continuousWorkday=true;
+ workdayAction();
+ // If an ineligible case could not start, leave independent exploration intact.
+ if(!businessGuide)continuousWorkday=false;
+}
+function workdaySequence(){
+ return '<div class="workday-sequence"><span class="guide-kicker">A DAY IN IT OPERATIONS · '+completedCases.size+' OF '+workdayCases.length+' CASES COMPLETED</span><ol>'+workdayCases.map((c,i)=>{
+  const done=completedCases.has(c.kind),active=businessGuide?.kind===c.kind&&!done;
+  const period=["Morning","Late morning","Afternoon","Late afternoon"][i];
+  return '<li class="'+(done?"is-done":active?"is-current":"")+'"'+(active?' aria-current="step"':"")+'><small>'+period+'</small><strong>'+h(c.title)+'</strong><span>'+ (done?"Completed":active?"In progress":"Upcoming")+'</span></li>';
+ }).join("")+'<li><small>End of day</small><strong>Management review</strong><span>'+ (completedCases.size===workdayCases.length?"Ready":"Upcoming")+'</span></li></ol></div>';
+}
 function renderBusinessGuide(){
  const root=$("#business-guide");if(!root)return;
  root.hidden=!businessGuide;if(!businessGuide){root.innerHTML="";return;}
@@ -331,9 +368,9 @@ function renderBusinessGuide(){
  const completed=onboarding||maintenance||returning?progress.completed:[progress.keep,progress.applied,progress.complete];
  const baseline=businessGuide.baseline;
  const stats=returning?[["Device status","Checked Out",asset(returnSpec.assetId)?.status||"Unknown"],["Recorded assignee",staffName(returnSpec.staffId),staffName(asset(returnSpec.assetId)?.staffId)],["Available devices",baseline.counts.available,current.counts.available],["Inventory total",baseline.counts.total,current.counts.total]]:maintenance?[["Device status","Checked Out",asset(maintenanceSpec.assetId)?.status||"Unknown"],["Recorded assignee",staffName(maintenanceSpec.staffId),staffName(asset(maintenanceSpec.assetId)?.staffId)],["Repair devices",baseline.counts.inRepair,current.counts.inRepair],["New journal/activity records",0,state.events.filter(e=>e.assetId===maintenanceSpec.assetId&&!businessGuide.eventIds.has(e.id)).length]]:onboarding?[["People",businessGuide.staffIds.size,state.staff.length],["Assigned devices",baseline.counts.assigned,current.counts.assigned],["Available",baseline.counts.available,current.counts.available],["Inventory total",baseline.counts.total,current.counts.total]]:[["Available",baseline.counts.available,current.counts.available],["In repair",baseline.counts.inRepair,current.counts.inRepair],["Pending reviews",baseline.queue.pending,current.queue.pending],["Differences",baseline.comparison?.discrepancies??"Unknown",current.comparison?.discrepancies??"Unknown"]];
- root.innerHTML='<div class="guide-head"><div><span class="guide-kicker">GUIDED BUSINESS CASE · '+(returning?"EQUIPMENT RETURN":maintenance?"MAINTENANCE & REPAIR":onboarding?"EMPLOYEE ONBOARDING":"INVENTORY CONTROL")+'</span><h2 id="guide-title" tabindex="-1">'+(progress.complete?"Your workday summary":h(step.title))+'</h2></div>'+button("Exit guide","guide-exit","","secondary")+'</div>'+
+ root.innerHTML='<div class="guide-head"><div><span class="guide-kicker">GUIDED BUSINESS CASE · '+(returning?"EQUIPMENT RETURN":maintenance?"MAINTENANCE & REPAIR":onboarding?"EMPLOYEE ONBOARDING":"INVENTORY CONTROL")+'</span><h2 id="guide-title" tabindex="-1">'+(progress.complete?"Your workday summary":h(step.title))+'</h2></div>'+button(continuousWorkday?"Pause workday":"Exit guide","guide-exit","","secondary")+'</div>'+(continuousWorkday?workdaySequence():"")+
  '<ol class="guide-steps'+(steps.length===4?" four-steps":"")+'">'+steps.map((x,i)=>'<li class="'+(completed[i]?"is-done":i===progress.step?"is-current":"")+'"'+(!progress.complete&&i===progress.step?' aria-current="step"':"")+'><span>'+ (completed[i]?"✓":String(i+1))+'</span><strong>'+h(x.title)+'</strong><small>'+ (completed[i]?"Done":i===progress.step?"Current":"Upcoming")+'</small></li>').join("")+'</ol>'+
- (progress.blocked?'<div class="callout">The case records changed outside the expected path. Exit the guide and reload fictional sample data using Demo controls if you want a fresh case. Your current changes are not reset automatically.</div>':progress.complete?'<p>'+ (returning?"The receipt, device inspection and verified custody release are recorded. You reviewed the former assignee profile.":maintenance?"The fault, repair intake, repair result and return handover are recorded. The device is back in service with its existing assignee.":onboarding?"The new employee, confirmed assignment and handover note are recorded. You opened the linked employee profile.":"Both documented decisions are complete and you opened the all-site report.")+' Here is the actual change in this session.</p><div class="guide-summary">'+stats.map(([label,before,after])=>'<div><small>'+h(label)+'</small><strong>'+h(before)+' <span aria-hidden="true">→</span> '+h(after)+'</strong></div>').join("")+'</div><p class="subtle">Other changes you made during the guide are also included. '+(returning?"The employee profile and historical notes remain; equipment return does not establish employment termination or measured health.":maintenance?"The repair case documents fictional operational checks, not a measured health score or real hardware repair.":onboarding?"Inventory totals reflect actual devices; a handover does not create a new device.":"Retaining reality does not eliminate a discrepancy.")+' No cost or time savings are inferred.</p>'+button("Return to workspace","guide-exit","","primary"):'<p>'+h(step.task)+'</p><div class="guide-actions">'+button(step.action,"guide-open","","primary")+'<details><summary>Why this matters</summary><p>'+h(step.why)+'</p></details></div>')+
+ (progress.blocked?'<div class="callout">The case records changed outside the expected path. Exit the guide and reload fictional sample data using Demo controls if you want a fresh case. Your current changes are not reset automatically.</div>':progress.complete?'<p>'+ (returning?"The receipt, device inspection and verified custody release are recorded. You reviewed the former assignee profile.":maintenance?"The fault, repair intake, repair result and return handover are recorded. The device is back in service with its existing assignee.":onboarding?"The new employee, confirmed assignment and handover note are recorded. You opened the linked employee profile.":"Both documented decisions are complete and you opened the all-site report.")+' Here is the actual change in this session.</p><div class="guide-summary">'+stats.map(([label,before,after])=>'<div><small>'+h(label)+'</small><strong>'+h(before)+' <span aria-hidden="true">→</span> '+h(after)+'</strong></div>').join("")+'</div><p class="subtle">Other changes you made during the guide are also included. '+(returning?"The employee profile and historical notes remain; equipment return does not establish employment termination or measured health.":maintenance?"The repair case documents fictional operational checks, not a measured health score or real hardware repair.":onboarding?"Inventory totals reflect actual devices; a handover does not create a new device.":"Retaining reality does not eliminate a discrepancy.")+' No cost or time savings are inferred.</p>'+(continuousWorkday?'<div class="guide-actions">'+button(nextWorkdayCase()?"Continue to "+nextWorkdayCase().title:"Finish with management review","guide-next-case","","primary")+button("Return to workspace","guide-exit","","secondary")+'</div>':button("Return to workspace","guide-exit","","primary")):'<p>'+h(step.task)+'</p><div class="guide-actions">'+button(step.action,"guide-open","","primary")+'<details><summary>Why this matters</summary><p>'+h(step.why)+'</p></details></div>')+
  '<p class="guide-foot">Fictional training scenario · No external system updates · Progress comes from recorded actions.</p>';
 }
 function startBusinessGuide(kind="inventory"){
@@ -406,7 +443,7 @@ function overviewView(){
  const breakdown=[["available","Available",c.available],["checked","Checked out",c.checkedOut],["repair","In repair",c.inRepair],["retired","Retired",c.retired]];
  const chart='<div class="home-chart" aria-hidden="true">'+breakdown.filter(x=>x[2]>0).map(([k,label,n])=>'<span class="home-segment '+k+'" style="flex:'+n+'"></span>').join("")+'</div><div class="home-legend">'+breakdown.map(([k,label,n])=>'<div><span class="home-dot '+k+'" aria-hidden="true"></span>'+h(label)+'<strong>'+h(n)+'</strong></div>').join("")+'</div>';
  const artwork='<div class="home-art" aria-hidden="true"><svg viewBox="0 0 240 180" fill="none"><circle cx="123" cy="90" r="76" fill="#d8e7d4"/><rect x="30" y="30" width="158" height="105" rx="14" fill="#fff" stroke="#91ad93" stroke-width="2"/><rect x="42" y="43" width="134" height="76" rx="7" fill="#edf4eb"/><rect x="55" y="57" width="45" height="48" rx="6" fill="#c0d6bb"/><rect x="110" y="57" width="53" height="11" rx="5" fill="#9fbfa1"/><rect x="110" y="76" width="40" height="7" rx="3" fill="#c6d9c3"/><rect x="110" y="90" width="49" height="7" rx="3" fill="#c6d9c3"/><path d="M109 135v17m-28 0h56" stroke="#73967a" stroke-width="4" stroke-linecap="round"/><rect x="159" y="99" width="56" height="67" rx="11" fill="#fff" stroke="#91ad93" stroke-width="2"/><circle cx="187" cy="127" r="13" fill="#d7e7d3"/><path d="m181 127 4 4 8-9" stroke="#537e5d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="173" y="148" width="28" height="5" rx="2.5" fill="#b4cdb1"/></svg></div>';
- return '<section class="home-hero"><div class="home-hero-copy"><div class="home-kicker">INTERACTIVE BUSINESS CASE</div><h1>IT operations, in practice.</h1><p>Manage equipment across a fictional creative company. Follow a realistic IT business case, or explore the workspace independently.</p><div class="actions">'+button(businessGuide?"Resume guided case":completedCases.has("inventory")?"Review workday":"Start guided case",businessGuide?"guide-open":completedCases.has("inventory")?"guide-management":"guide-start","","primary")+'<button type="button" class="btn secondary" data-view="assets">Explore workspace →</button></div></div>'+artwork+'</section>'+
+ return '<section class="home-hero"><div class="home-hero-copy"><div class="home-kicker">INTERACTIVE BUSINESS CASE</div><h1>IT operations, in practice.</h1><p>Manage equipment across a fictional creative company. Experience a full fictional IT workday, choose individual business cases, or explore the workspace independently.</p><div class="actions">'+button(businessGuide?"Resume guided workday":completedCases.size===workdayCases.length?"Review workday":completedCases.size?"Continue your workday":"Start your workday","guide-workday","","primary")+'<button type="button" class="btn secondary" data-view="assets">Explore workspace →</button></div></div>'+artwork+'</section>'+
  '<section class="case-intro"><div><span class="guide-kicker">THE BUSINESS CHALLENGE</span><h2>Manage equipment throughout its working life</h2><p>Keep inventory accurate, equip new colleagues and record operational decisions. Work through actual records, not a simulated tour.</p></div><div class="case-intro-counts"><div><strong>'+state.staff.length+'</strong><small>Fictional people</small></div><div><strong>'+state.assets.length+'</strong><small>Devices</small></div><div><strong>'+new Set([...state.assets,...state.staff].map(x=>x.site)).size+'</strong><small>Represented offices</small></div></div></section>'+
  '<section class="business-cases"><div class="case-heading"><div><span class="guide-kicker">CHOOSE A BUSINESS CASE</span><h2>Experience everyday IT operations</h2><p>'+completedCases.size+' of '+workdayCases.length+' cases completed this session. Each case uses the actual workspace.</p></div>'+button("Management review","guide-management","","secondary")+'</div><div class="case-grid">'+workdayCases.map((c,i)=>'<article class="case-card"><span class="component-icon">'+(c.icon==="compare"?uiIcon("compare"):icon(c.icon))+'</span><div><small>CASE '+String(i+1).padStart(2,"0")+'</small><h3>'+h(c.title)+'</h3><p>'+h(c.description)+'</p></div>'+businessCaseAction(c.kind,c.start,c.action)+'</article>').join("")+'</div></section>'+
  '<div class="home-metrics">'+stat("device","Devices",c.total,"In this location")+stat("people","Assigned",c.assigned,"Linked to a person")+stat("ready","Available",c.available,"Ready to use")+stat("repair","In repair",c.inRepair,"Needs attention")+'</div>'+
@@ -591,7 +628,7 @@ function renderDetail(){
  refreshEvidence($("#edit-form"));updateDetailTab();updateJournalFilter();
  if(!dlg.open){dlg.showModal();dlg.querySelector(".detail-title>.btn")?.focus({preventScroll:true});}
 }
-function reset(sample){businessGuide=null;completedCases.clear();state=M.create(sample);workdayStart={report:M.operationalReport(state,"All sites"),staffCount:state.staff.length,eventIds:new Set(state.events.map(e=>e.id))};view="assets";selected=null;site="All sites";query="";queueFilter="All";journalFilter="All";activityFilter="All";assetStatus="All";assetCategory="All";reconcileKind="All";detailTab="overview";render()}
+function reset(sample){businessGuide=null;continuousWorkday=false;completedCases.clear();state=M.create(sample);workdayStart={report:M.operationalReport(state,"All sites"),staffCount:state.staff.length,eventIds:new Set(state.events.map(e=>e.id))};view="assets";selected=null;site="All sites";query="";queueFilter="All";journalFilter="All";activityFilter="All";assetStatus="All";assetCategory="All";reconcileKind="All";detailTab="overview";render()}
 function exportSummary(){const report={demo:true,generatedAt:new Date().toISOString(),site,scope:"All inventory at selected actual site, independent of search",assets:state.assets.filter(inSite).map(a=>({tag:a.tag,device:a.name,category:a.category,status:a.status,site:a.site,assignedUser:staffName(a.staffId)}))};const blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="synthetic-asset-summary.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 document.addEventListener("click",e=>{
  const b=e.target.closest("button");if(!b)return;
@@ -600,6 +637,8 @@ document.addEventListener("click",e=>{
  try{
  if(b.dataset.view){view=b.dataset.view;query="";selected=null;render();return;}
  switch(a){
+ case "guide-workday":startWorkday();return;
+ case "guide-next-case":if(continuousWorkday&&guideProgress()?.complete&&!guideProgress()?.blocked)workdayAction();return;
  case "guide-start":case "guide-inventory":startBusinessGuide();return;
  case "guide-onboarding":startBusinessGuide("onboarding");return;
  case "guide-maintenance":startBusinessGuide("maintenance");return;
@@ -607,7 +646,7 @@ document.addEventListener("click",e=>{
  case "guide-open":openBusinessStep();return;
  case "guide-management":openManagementReview();return;
  case "export-workday":exportWorkday();return;
- case "guide-exit":rememberCompletedCase();businessGuide=null;if(view==="overview")render();else renderBusinessGuide();$("#workspace").focus({preventScroll:true});return;
+ case "guide-exit":rememberCompletedCase();businessGuide=null;continuousWorkday=false;if(view==="overview")render();else renderBusinessGuide();$("#workspace").focus({preventScroll:true});return;
  case "detail":if(selected===id&&$("#detail").open)return;detailOpener=rememberFocus();selected=id;journalFilter="All";detailTab="overview";break;
  case "detail-tab":detailTab=id;updateDetailTab();$(".detail-body").scrollTop=0;return;
  case "inventory-layout":if(id==="cards"||id==="list")inventoryLayout=id;else return;break;
