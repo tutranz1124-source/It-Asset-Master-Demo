@@ -169,7 +169,7 @@ function guideProgress(g=businessGuide){
 function renderBusinessGuide(){
  const root=$("#business-guide");if(!root)return;
  root.hidden=!businessGuide;if(!businessGuide){root.innerHTML="";return;}
- const p=guideProgress();if(p.keep&&p.applied&&view==="report"&&site==="All sites")businessGuide.reportViewed=true;
+ const p=guideProgress();if(!p.keep||!p.applied)businessGuide.reportViewed=false;else if(view==="report"&&site==="All sites")businessGuide.reportViewed=true;
  const progress=guideProgress(),step=guideSteps[progress.step];
  const current=M.operationalReport(state,"All sites");
  const completed=[progress.keep,progress.applied,progress.complete];
@@ -187,7 +187,7 @@ function startBusinessGuide(){
  openBusinessStep();
 }
 function openBusinessStep(){
- const p=guideProgress();if(!p||p.blocked||p.complete)return;
+ const p=guideProgress();if(!p)return;if(p.blocked||p.complete){$("#guide-title")?.focus({preventScroll:true});$("#business-guide")?.scrollIntoView({block:"nearest"});return;}
  const step=guideSteps[p.step];view=step.view;site="All sites";query=step.tag;selected=null;queueFilter="All";reconcileKind="All";render();
  if(view==="reconcile"){const card=$('#workspace .comparison-record[data-asset-id="DEMO-ASSET-004"]');if(card)card.open=true;}
  // The panel sits outside #workspace and remains visible when switching views.
@@ -411,7 +411,7 @@ document.addEventListener("click",e=>{
  switch(a){
  case "guide-start":startBusinessGuide();return;
  case "guide-open":openBusinessStep();return;
- case "guide-exit":businessGuide=null;renderBusinessGuide();$("#workspace").focus({preventScroll:true});return;
+ case "guide-exit":businessGuide=null;if(view==="overview")render();else renderBusinessGuide();$("#workspace").focus({preventScroll:true});return;
  case "detail":if(selected===id&&$("#detail").open)return;detailOpener=rememberFocus();selected=id;journalFilter="All";detailTab="overview";break;
  case "detail-tab":detailTab=id;updateDetailTab();$(".detail-body").scrollTop=0;return;
  case "inventory-layout":if(id==="cards"||id==="list")inventoryLayout=id;else return;break;
