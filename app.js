@@ -2,6 +2,7 @@
 (() => {
 const M=DemoModel;
 let inventoryLayout="cards";
+let businessGuide=null;
 let detailOpener=null,createOpener=null,feedbackTimer=null,detailFeedbackTimer=null;
 let reportSnapshot=null,assetStatus="All",assetCategory="All",reconcileKind="All",detailTab="overview";
 let state=M.create(),view="overview",selected=null,query="",site="All sites",queueFilter="All",journalFilter="All",activityFilter="All",error="";
@@ -142,6 +143,56 @@ function readEvidence(form){
  for(const k of Object.keys(checkLabels))input[k]=input[k]==="on";
  return input;
 }
+// DP-14: a read-only progress evaluator over real application records.
+// The guide only navigates; all business mutations stay in existing forms and model methods.
+const guideSteps=[
+ {title:"Retain verified inventory",view:"reconcile",tag:"DEMO-004",action:"Open comparison",task:"Compare the spare laptop. In this fictional case, you checked that it is physically in Office A and unassigned. Choose Keep reality and record that evidence.",why:"A reference spreadsheet is not proof of physical custody. Keep a documented decision without overwriting inventory."},
+ {title:"Verify a repair return",view:"queue",tag:"DEMO-007",action:"Open pending review",task:"The repair laptop in Office B has passed a fictional return inspection. Open its pending correction, enter your verification reason and complete the required checks.",why:"Staged changes require human verification and the model rejects outdated snapshots."},
+ {title:"Review the management report",view:"report",tag:"",action:"Open all-site report",task:"Inspect the updated inventory totals, unresolved discrepancies and recent activity. You can export the report using the existing Export report button.",why:"Management reporting uses the same inventory, reconciliation and audit records rather than separately maintained totals."}
+];
+function guideReadiness(){
+ const d=M.differences(state).find(x=>x.assetId==="DEMO-ASSET-004"),a=asset("DEMO-ASSET-004");
+ const repair=asset("DEMO-ASSET-007"),rd=M.differences(state).find(x=>x.assetId==="DEMO-ASSET-007");
+ const q=state.queue.find(x=>x.assetId==="DEMO-ASSET-007"&&x.status==="Pending"&&x.signature===rd?.signature);
+ return a?.site==="Demo Office A"&&!a.staffId&&a.status==="Available"&&d?.kind==="Different"&&!d.pending&&!d.authorityConflict&&repair?.site==="Demo Office B"&&repair.status==="In Repair"&&!repair.staffId&&q?.changes.length===1&&q.changes[0].field==="status"&&q.changes[0].after==="Available"?{difference:d,queue:q}:null;
+}
+function guideProgress(g=businessGuide){
+ if(!g)return null;
+ const d=M.differences(state).find(x=>x.assetId==="DEMO-ASSET-004"),a=asset("DEMO-ASSET-004"),repair=asset("DEMO-ASSET-007"),q=state.queue.find(x=>x.id===g.queueId);
+ const keep=Boolean(d?.signature===g.signature&&d.decision?.choice==="Keep Reality"&&!g.decisionIds.has(d.decision.id)&&a?.site==="Demo Office A"&&!a.staffId&&a.status==="Available");
+ const accepted=state.decisions.find(x=>x.assetId==="DEMO-ASSET-007"&&x.choice==="Accepted Reference"&&x.signature===g.queueSignature&&!g.decisionIds.has(x.id));
+ const applied=Boolean(q?.status==="Completed"&&accepted&&repair?.status==="Available"&&!repair.staffId&&repair.site==="Demo Office B");
+ const blockedKeep=!keep&&(!d||d.signature!==g.signature||d.pending);
+ const blockedRepair=!applied&&(!q||q.status!=="Pending"||!M.differences(state).some(x=>x.assetId===q.assetId&&x.signature===q.signature));
+ return {keep,applied,blocked:blockedKeep||blockedRepair,step:!keep?0:!applied?1:2,complete:keep&&applied&&g.reportViewed};
+}
+function renderBusinessGuide(){
+ const root=$("#business-guide");if(!root)return;
+ root.hidden=!businessGuide;if(!businessGuide){root.innerHTML="";return;}
+ const p=guideProgress();if(p.keep&&p.applied&&view==="report"&&site==="All sites")businessGuide.reportViewed=true;
+ const progress=guideProgress(),step=guideSteps[progress.step];
+ const current=M.operationalReport(state,"All sites");
+ const completed=[progress.keep,progress.applied,progress.complete];
+ const baseline=businessGuide.baseline;
+ const stats=[["Available",baseline.counts.available,current.counts.available],["In repair",baseline.counts.inRepair,current.counts.inRepair],["Pending reviews",baseline.queue.pending,current.queue.pending],["Differences",baseline.comparison?.discrepancies??"Unknown",current.comparison?.discrepancies??"Unknown"]];
+ root.innerHTML='<div class="guide-head"><div><span class="guide-kicker">GUIDED BUSINESS CASE · INVENTORY CONTROL</span><h2 id="guide-title" tabindex="-1">'+(progress.complete?"Your workday summary":h(step.title))+'</h2></div>'+button("Exit guide","guide-exit","","secondary")+'</div>'+
+ '<ol class="guide-steps">'+guideSteps.map((x,i)=>'<li class="'+(completed[i]?"is-done":i===progress.step?"is-current":"")+'"'+(!progress.complete&&i===progress.step?' aria-current="step"':"")+'><span>'+ (completed[i]?"✓":String(i+1))+'</span><strong>'+h(x.title)+'</strong><small>'+ (completed[i]?"Done":i===progress.step?"Current":"Upcoming")+'</small></li>').join("")+'</ol>'+
+ (progress.blocked?'<div class="callout">The case records changed outside the expected path. Exit the guide and reload fictional sample data using Demo controls if you want a fresh case. Your current changes are not reset automatically.</div>':progress.complete?'<p>Both documented decisions are complete and you opened the all-site report. Here is the actual change in this session.</p><div class="guide-summary">'+stats.map(([label,before,after])=>'<div><small>'+h(label)+'</small><strong>'+h(before)+' <span aria-hidden="true">→</span> '+h(after)+'</strong></div>').join("")+'</div><p class="subtle">Other changes you made during the guide are also included. Retaining reality does not eliminate a discrepancy. No cost or time savings are inferred.</p>'+button("Return to workspace","guide-exit","","primary"):'<p>'+h(step.task)+'</p><div class="guide-actions">'+button(step.action,"guide-open","","primary")+'<details><summary>Why this matters</summary><p>'+h(step.why)+'</p></details></div>')+
+ '<p class="guide-foot">Fictional training scenario · No external system updates · Progress comes from recorded actions.</p>';
+}
+function startBusinessGuide(){
+ const ready=guideReadiness();
+ if(!ready){error="This case needs its original comparison and pending repair record. Use Demo controls to reload fictional sample data, then start again.";$("#notice").textContent=error;$("#notice").scrollIntoView({block:"nearest"});return;}
+ businessGuide={signature:ready.difference.signature,queueId:ready.queue.id,queueSignature:ready.queue.signature,decisionIds:new Set(state.decisions.map(x=>x.id)),baseline:M.operationalReport(state,"All sites"),reportViewed:false};
+ openBusinessStep();
+}
+function openBusinessStep(){
+ const p=guideProgress();if(!p||p.blocked||p.complete)return;
+ const step=guideSteps[p.step];view=step.view;site="All sites";query=step.tag;selected=null;queueFilter="All";reconcileKind="All";render();
+ if(view==="reconcile"){const card=$('#workspace .comparison-record[data-asset-id="DEMO-ASSET-004"]');if(card)card.open=true;}
+ // The panel sits outside #workspace and remains visible when switching views.
+ $("#guide-title")?.focus({preventScroll:true});
+}
 function render(){
  $("#workspace").dataset.page=view;
  $("#banner").textContent=(state.assets.length||state.staff.length)?"Sample workspace · session only":"Empty workspace · session only";
@@ -151,6 +202,7 @@ function render(){
  $("#notice").textContent=error;
  $("#search").value=query;$("#search").disabled=["overview","report","fleet"].includes(view);$("#search").placeholder=({overview:"Overview by site",assets:"Search devices…",staff:"Search people…",reconcile:"Search differences…",queue:"Search updates…",activity:"Search activity…",fleet:"Fleet by site",report:"Report by site"})[view];$("#site").value=site;
  renderDetail();
+ renderBusinessGuide();
 }
 
 function overviewView(){
@@ -170,7 +222,8 @@ function overviewView(){
  const breakdown=[["available","Available",c.available],["checked","Checked out",c.checkedOut],["repair","In repair",c.inRepair],["retired","Retired",c.retired]];
  const chart='<div class="home-chart" aria-hidden="true">'+breakdown.filter(x=>x[2]>0).map(([k,label,n])=>'<span class="home-segment '+k+'" style="flex:'+n+'"></span>').join("")+'</div><div class="home-legend">'+breakdown.map(([k,label,n])=>'<div><span class="home-dot '+k+'" aria-hidden="true"></span>'+h(label)+'<strong>'+h(n)+'</strong></div>').join("")+'</div>';
  const artwork='<div class="home-art" aria-hidden="true"><svg viewBox="0 0 240 180" fill="none"><circle cx="123" cy="90" r="76" fill="#d8e7d4"/><rect x="30" y="30" width="158" height="105" rx="14" fill="#fff" stroke="#91ad93" stroke-width="2"/><rect x="42" y="43" width="134" height="76" rx="7" fill="#edf4eb"/><rect x="55" y="57" width="45" height="48" rx="6" fill="#c0d6bb"/><rect x="110" y="57" width="53" height="11" rx="5" fill="#9fbfa1"/><rect x="110" y="76" width="40" height="7" rx="3" fill="#c6d9c3"/><rect x="110" y="90" width="49" height="7" rx="3" fill="#c6d9c3"/><path d="M109 135v17m-28 0h56" stroke="#73967a" stroke-width="4" stroke-linecap="round"/><rect x="159" y="99" width="56" height="67" rx="11" fill="#fff" stroke="#91ad93" stroke-width="2"/><circle cx="187" cy="127" r="13" fill="#d7e7d3"/><path d="m181 127 4 4 8-9" stroke="#537e5d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="173" y="148" width="28" height="5" rx="2.5" fill="#b4cdb1"/></svg></div>';
- return '<section class="home-hero"><div class="home-hero-copy"><div class="home-kicker">YOUR IT WORKSPACE</div><h1>Everything in its place.</h1><p>Keep track of your devices, the people using them and the changes that matter.</p><div class="actions"><button type="button" class="btn primary" data-view="assets">Explore devices →</button>'+button("Add a device","create-asset","","secondary")+'</div></div>'+artwork+'</section>'+
+ return '<section class="home-hero"><div class="home-hero-copy"><div class="home-kicker">INTERACTIVE BUSINESS CASE</div><h1>IT operations, in practice.</h1><p>Manage equipment across a fictional creative company. Follow a real inventory-control workflow, or explore the workspace independently.</p><div class="actions">'+button(businessGuide?"Resume guided case":"Start guided case",businessGuide?"guide-open":"guide-start","","primary")+'<button type="button" class="btn secondary" data-view="assets">Explore workspace →</button></div></div>'+artwork+'</section>'+
+ '<section class="case-intro"><div><span class="guide-kicker">THE BUSINESS CHALLENGE</span><h2>When inventory and reality disagree</h2><p>Decide what to retain, verify a repair return, and review the resulting management report. Work through actual records, not a simulated tour.</p></div><div class="case-intro-counts"><div><strong>'+state.staff.length+'</strong><small>Fictional people</small></div><div><strong>'+state.assets.length+'</strong><small>Devices</small></div><div><strong>'+new Set([...state.assets,...state.staff].map(x=>x.site)).size+'</strong><small>Represented offices</small></div></div></section>'+
  '<div class="home-metrics">'+stat("device","Devices",c.total,"In this location")+stat("people","Assigned",c.assigned,"Linked to a person")+stat("ready","Available",c.available,"Ready to use")+stat("repair","In repair",c.inRepair,"Needs attention")+'</div>'+
  '<div class="home-grid"><section class="home-panel"><h2>Where things stand</h2><p>Device status · '+h(report.site)+'</p>'+chart+(c.total?'':'<p class="home-tip">No devices here yet. Add one to get started.</p>')+'<p class="home-tip">Assigned includes devices in repair that still have a holder.</p></section>'+
  '<section class="home-panel"><h2>What would you like to do?</h2><p>Explore the everyday workflows.</p><div class="home-links">'+link("people","staff","Find a person","See who is using each device")+link("compare","reconcile","Compare records","Review differences with the reference inventory")+link("history","activity","See recent activity","Follow notes and changes")+link("chart","fleet","Explore your fleet","See the mix of devices")+'</div></section></div>'+
@@ -221,7 +274,7 @@ function reconcileView(){
  (ds.length?ds.map(d=>{const r=d.local||d.reference;
  const decision=d.decision?'<div class="review-note">'+pill(d.decision.choice)+'<p>'+h(d.decision.reason)+'</p><small>'+h(time(d.decision.at))+'</small></div>':"";
  const actions=d.pending?'<div class="callout">'+(d.stale?"Stale pending item — discard in Tiger Update.":"Pending review in Tiger Update.")+'</div>':'<div class="actions">'+button("Investigate","review-investigate",d.assetId,"secondary")+(d.local?button("Keep reality","review-keep",d.assetId,"secondary")+button("Await official update","review-await",d.assetId,"secondary"):"")+(d.kind==="Different"&&!d.authorityConflict?button("Stage reference","stage",d.assetId,"primary"):"")+'</div>';
- return '<details class="comparison-record"><summary><div class="comparison-name"><span class="component-icon">'+uiIcon("compare")+'</span><div><strong>'+h(r.name)+'</strong><small><span class="mono">'+h(r.tag)+'</span> · '+h([d.local?.site,d.reference?.site].filter(Boolean).filter((v,i,x)=>x.indexOf(v)===i).join(" / "))+'</small></div></div><div class="comparison-badges">'+pill(d.kind)+(d.authorityConflict?pill("Authority conflict"):d.pending?pill(d.stale?"Stale":"Pending"):d.decision?pill(d.decision.choice):"")+'<span class="chevron" aria-hidden="true">⌄</span></div></summary><div class="comparison-body">'+
+ return '<details class="comparison-record" data-asset-id="'+h(d.assetId)+'"><summary><div class="comparison-name"><span class="component-icon">'+uiIcon("compare")+'</span><div><strong>'+h(r.name)+'</strong><small><span class="mono">'+h(r.tag)+'</span> · '+h([d.local?.site,d.reference?.site].filter(Boolean).filter((v,i,x)=>x.indexOf(v)===i).join(" / "))+'</small></div></div><div class="comparison-badges">'+pill(d.kind)+(d.authorityConflict?pill("Authority conflict"):d.pending?pill(d.stale?"Stale":"Pending"):d.decision?pill(d.decision.choice):"")+'<span class="chevron" aria-hidden="true">⌄</span></div></summary><div class="comparison-body">'+
  (d.kind==="Different"?'<div class="diff-label"><span>Field</span><span>Your inventory</span><span></span><span>Reference</span></div>'+changes(d.changes):'<p class="note-text">'+h(d.kind==="Reality only"?"No matching reference record. Keep the local device; verify the official register.":"No matching local record. Verify identity and physical existence before registering anything.")+'</p>')+(d.authorityConflict?'<div class="callout">Staff Directory owns this assignment. Reference correction is blocked; investigate or retain reality.</div>':"")+decision+actions+'</div></details>';
  }).join(""):empty(state.referenceAt?"No differences in this view.":"Load the fictional sample scenario to compare a reference."))+'</section>'+reviewHistory(history);
 }
@@ -347,7 +400,7 @@ function renderDetail(){
  refreshEvidence($("#edit-form"));updateDetailTab();updateJournalFilter();
  if(!dlg.open){dlg.showModal();dlg.querySelector(".detail-title>.btn")?.focus({preventScroll:true});}
 }
-function reset(sample){state=M.create(sample);view="assets";selected=null;site="All sites";query="";queueFilter="All";journalFilter="All";activityFilter="All";assetStatus="All";assetCategory="All";reconcileKind="All";detailTab="overview";render()}
+function reset(sample){businessGuide=null;state=M.create(sample);view="assets";selected=null;site="All sites";query="";queueFilter="All";journalFilter="All";activityFilter="All";assetStatus="All";assetCategory="All";reconcileKind="All";detailTab="overview";render()}
 function exportSummary(){const report={demo:true,generatedAt:new Date().toISOString(),site,scope:"All inventory at selected actual site, independent of search",assets:state.assets.filter(inSite).map(a=>({tag:a.tag,device:a.name,category:a.category,status:a.status,site:a.site,assignedUser:staffName(a.staffId)}))};const blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="synthetic-asset-summary.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 document.addEventListener("click",e=>{
  const b=e.target.closest("button");if(!b)return;
@@ -356,6 +409,9 @@ document.addEventListener("click",e=>{
  try{
  if(b.dataset.view){view=b.dataset.view;query="";selected=null;render();return;}
  switch(a){
+ case "guide-start":startBusinessGuide();return;
+ case "guide-open":openBusinessStep();return;
+ case "guide-exit":businessGuide=null;renderBusinessGuide();$("#workspace").focus({preventScroll:true});return;
  case "detail":if(selected===id&&$("#detail").open)return;detailOpener=rememberFocus();selected=id;journalFilter="All";detailTab="overview";break;
  case "detail-tab":detailTab=id;updateDetailTab();$(".detail-body").scrollTop=0;return;
  case "inventory-layout":if(id==="cards"||id==="list")inventoryLayout=id;else return;break;
