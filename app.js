@@ -763,8 +763,16 @@ $("#detail").addEventListener("close",()=>{if($("#detail").open)return;selected=
 // Responsive disclosure: one navigation tree for desktop and compact screens.
 // The unenhanced navigation remains visible if JavaScript/media-query support is unavailable.
 function setupCompactNavigation(){
- const toggle=$("#compact-nav-toggle"),sidebar=$("#workspace-navigation");
- if(!toggle||!sidebar||typeof window.matchMedia!=="function")return;
+ const toggle=$("#compact-nav-toggle"),desktop=$("#desktop-nav-toggle"),sidebar=$("#workspace-navigation"),shell=$(".app-shell");
+ if(!toggle||!desktop||!sidebar||!shell||typeof window.matchMedia!=="function")return;
+ let desktopExpanded=true;
+ const setDesktop=expanded=>{
+  desktopExpanded=expanded;
+  if(!expanded&&sidebar.contains(document.activeElement))desktop.focus({preventScroll:true});
+  desktop.setAttribute("aria-expanded",String(expanded));
+  desktop.querySelector("span").textContent=expanded?"Hide navigation":"Show navigation";
+  shell.dataset.navHidden=String(!expanded);
+ };
  const compact=window.matchMedia("(max-width: 900px)");
  const setExpanded=expanded=>{
   toggle.setAttribute("aria-expanded",String(expanded));
@@ -772,17 +780,24 @@ function setupCompactNavigation(){
  };
  const sync=()=>{
   if(compact.matches){
+   const hadDesktopFocus=document.activeElement===desktop;
    toggle.hidden=false;
    setExpanded(sidebar.contains(document.activeElement));
+   desktop.hidden=true;
+   if(hadDesktopFocus)toggle.focus({preventScroll:true});
   }else{
    const hadToggleFocus=document.activeElement===toggle;
-   setExpanded(true);toggle.hidden=true;
-   if(hadToggleFocus)sidebar.querySelector('[aria-current="page"]')?.focus({preventScroll:true});
+   desktop.hidden=false;
+   setExpanded(true);
+   setDesktop(desktopExpanded);
+   toggle.hidden=true;
+   if(hadToggleFocus)desktop.focus({preventScroll:true});
   }
  };
  toggle.addEventListener("click",()=>{
   if(compact.matches)setExpanded(toggle.getAttribute("aria-expanded")!=="true");
  });
+ desktop.addEventListener("click",()=>{if(!compact.matches)setDesktop(!desktopExpanded);});
  sidebar.addEventListener("keydown",e=>{
   if(e.key!=="Escape"||!compact.matches||toggle.getAttribute("aria-expanded")!=="true")return;
   e.preventDefault();setExpanded(false);toggle.focus({preventScroll:true});
