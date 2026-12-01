@@ -312,6 +312,59 @@ async function main() {
         });
       }finally{await context.close()}
     }
+    // DP-14D: recover custody without deleting the device or former employee.
+    for(const [w,h] of [[390,844],[1440,900]]){
+      const key="equipment-return-"+w;
+      const {context,page,errors}=await openPage(browser,w,h);
+      try{
+        await runCase(key,page,async()=>{
+          const guide=page.locator("#business-guide");
+          await page.locator("#workspace "+sel("guide-return")).click();
+          await contains(guide.locator("h2"),"Record equipment recovery");
+          await page.locator("#workspace "+sel("detail","DEMO-ASSET-017")).click();
+          async function addReturnNote(title,body,scope){
+            await page.locator("#detail "+sel("detail-tab","journal")).click();
+            const composer=page.locator(".note-compose");
+            if(!(await composer.evaluate(el=>el.open)))await composer.locator("summary").click();
+            await page.locator('#note-form [name="scope"]').selectOption(scope);
+            await page.locator('#note-form [name="session"]').fill(title);
+            await page.locator('#note-form [name="detail"]').fill(body);
+            await page.locator('#note-form button[type="submit"]').click();
+            await contains(page.locator(".journal-timeline"),body);
+          }
+          await addReturnNote("Equipment return","Fictional notebook and accessories recovered.","Assignment");
+          await contains(guide.locator("h2"),"Inspect the returned device");
+          await addReturnNote("Return inspection","Fictional inspection confirms readiness.","Device");
+          await contains(guide.locator("h2"),"Verify and release equipment");
+          await page.locator("#detail "+sel("detail-tab","edit")).click();
+          await page.locator('#edit-form [name="staffId"]').selectOption("");
+          assert.equal(await page.locator('#edit-form [name="status"]').inputValue(),"Available");
+          await page.locator('#edit-form [name="reason"]').fill("Fictional custody recovery and readiness confirmed.");
+          const recovered=page.locator('#edit-form [name="recovered"]');
+          const ready=page.locator('#edit-form [name="ready"]');
+          await recovered.check();
+          await page.locator('#edit-form button[type="submit"]').click();
+          await contains(guide.locator("h2"),"Verify and release equipment");
+          await ready.check();
+          await page.locator('#edit-form button[type="submit"]').click();
+          await contains(guide.locator("h2"),"Review released custody");
+          await page.locator("#detail "+sel("detail-tab","journal")).click();
+          await contains(page.locator(".journal-timeline"),"Fictional notebook and accessories recovered.");
+          await contains(page.locator(".journal-timeline"),"Fictional inspection confirms readiness.");
+          await closeDialog(page,"#detail");
+          await contains(page.locator(".asset-grid"),"Available");
+          await contains(page.locator(".asset-grid"),"Unassigned");
+          await guide.locator(sel("guide-open")).click();
+          await contains(guide.locator("h2"),"Your workday summary");
+          assert.equal(await guide.locator(".is-done").count(),4);
+          await contains(page.locator(".people-grid"),"Robin Example");
+          assert.equal(await page.locator(".people-grid "+sel("detail","DEMO-ASSET-017")).count(),0);
+          await screenshot(page,key+"-complete");
+          await checkGeometry(page);
+          assert.deepEqual(errors,[]);
+        });
+      }finally{await context.close()}
+    }
     // Real workflows are run separately with a fresh sample state and motion enabled.
     for (const [w,h] of [[390,844],[1440,900]]) {
       const key="interaction-"+w;
