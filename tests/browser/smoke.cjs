@@ -365,6 +365,63 @@ async function main() {
         });
       }finally{await context.close()}
     }
+    // DP-14E: combined workday summary, export and session reset.
+    for(const [w,h] of [[390,844],[1440,900]]){
+      const key="management-review-"+w;
+      const {context,page,errors}=await openPage(browser,w,h);
+      try{
+        await runCase(key,page,async()=>{
+          await page.locator("#workspace "+sel("guide-management")).click();
+          const review=page.locator(".workday-review");
+          await contains(review,"0 of 4");
+          await contains(review,"0 new records");
+          await navigate(page,"overview");
+          await page.locator("#workspace "+sel("guide-inventory")).click();
+          const guide=page.locator("#business-guide");
+          await page.locator("#workspace "+sel("review-keep","DEMO-ASSET-004")).click();
+          await page.locator('#review-form [name="reason"]').fill("Fictional custody verified.");
+          await page.locator('#review-form button[type="submit"]').click();
+          await page.locator("#create-dialog").waitFor({state:"hidden"});
+          await guide.locator(sel("guide-open")).click();
+          await page.locator("#workspace "+sel("apply")).first().click();
+          await page.locator('#review-form [name="reason"]').fill("Fictional repair return verified.");
+          for(const box of await page.locator('#review-form input[type="checkbox"][required]').all())await box.check();
+          await page.locator('#review-form button[type="submit"]').click();
+          await page.locator("#create-dialog").waitFor({state:"hidden"});
+          await guide.locator(sel("guide-open")).click();
+          await contains(review,"1 of 4");
+          await guide.locator(sel("guide-exit")).last().click();
+          await navigate(page,"overview");
+          await contains(page.locator(".business-cases"),"1 of 4");
+          await page.locator("#workspace "+sel("guide-management")).first().click();
+          await contains(review,"Completed · current outcome matches");
+          const downloadPromise=page.waitForEvent("download");
+          await review.locator(sel("export-workday")).click();
+          const download=await downloadPromise;
+          assert.equal(download.suggestedFilename(),"synthetic-workday-summary.json");
+          const file=await download.path();
+          const data=JSON.parse(await fs.readFile(file,"utf8"));
+          assert.equal(data.cases.filter(c=>c.completed).length,1);
+          assert.equal(data.counts.find(x=>x.label==="Pending reviews").after,0);
+          assert.ok(data.comparison.records.some(x=>x.assetId==="DEMO-ASSET-004"&&x.decision==="Keep Reality"));
+          await screenshot(page,key+"-summary");
+          await checkGeometry(page);
+          await page.locator("#site").selectOption("Demo Office A");
+          assert.equal(await review.count(),0);
+          await page.locator("#site").selectOption("All sites");
+          await contains(review,"1 of 4");
+          if(!(await page.locator(".demo-tools summary").isVisible()))await page.locator("#compact-nav-toggle").click();
+          const controls=page.locator(".demo-tools");
+          if(!(await controls.evaluate(el=>el.open)))await controls.locator("summary").click();
+          page.once("dialog",d=>d.accept());
+          await page.locator(sel("sample")).click();
+          await navigate(page,"report");
+          await contains(review,"0 of 4");
+          await contains(review,"0 new records");
+          assert.deepEqual(errors,[]);
+        });
+      }finally{await context.close()}
+    }
     // Real workflows are run separately with a fresh sample state and motion enabled.
     for (const [w,h] of [[390,844],[1440,900]]) {
       const key="interaction-"+w;
