@@ -214,6 +214,54 @@ async function main() {
         });
       }finally{await context.close()}
     }
+    // DP-14B: employee onboarding uses the real identity, assignment and journal workflows.
+    for(const [w,h] of [[390,844],[1440,900]]){
+      const key="onboarding-"+w;
+      const {context,page,errors}=await openPage(browser,w,h);
+      try{
+        await runCase(key,page,async()=>{
+          const guide=page.locator("#business-guide");
+          await page.locator("#workspace "+sel("guide-onboarding")).click();
+          await contains(guide.locator("h2"),"Register the new designer");
+          await page.locator("#workspace "+sel("create-staff")).click();
+          await page.locator('#create-form [name="name"]').fill("Sam Demo");
+          await page.locator('#create-form [name="role"]').fill("Designer");
+          await page.locator('#create-form [name="site"]').selectOption("Demo Office A");
+          await page.locator('#create-form button[type="submit"]').click();
+          await page.locator("#create-dialog").waitFor({state:"hidden"});
+          await contains(guide.locator("h2"),"Allocate available equipment");
+          await guide.locator(sel("guide-open")).click();
+          await page.locator("#workspace "+sel("detail","DEMO-ASSET-020")).click();
+          await page.locator("#detail "+sel("detail-tab","edit")).click();
+          const staffSelect=page.locator('#edit-form [name="staffId"]');
+          const newId=await staffSelect.locator("option").filter({hasText:"Sam Demo"}).getAttribute("value");
+          assert.ok(newId);
+          await staffSelect.selectOption(newId);
+          assert.equal(await page.locator('#edit-form [name="status"]').inputValue(),"Checked Out");
+          await page.locator('#edit-form [name="reason"]').fill("Fictional equipment handover verified.");
+          await page.locator('#edit-form button[type="submit"]').click();
+          await contains(guide.locator("h2"),"Allocate available equipment");
+          for(const box of await page.locator('#edit-form input[type="checkbox"][required]').all())await box.check();
+          await page.locator('#edit-form button[type="submit"]').click();
+          await contains(guide.locator("h2"),"Document the handover");
+          await page.locator("#detail "+sel("detail-tab","journal")).click();
+          await page.locator(".note-compose summary").click();
+          await page.locator('#note-form [name="scope"]').selectOption("Assignment");
+          await page.locator('#note-form [name="session"]').fill("Equipment handover");
+          await page.locator('#note-form [name="detail"]').fill("Fictional setup and handover recorded.");
+          await page.locator('#note-form button[type="submit"]').click();
+          await contains(guide.locator("h2"),"Review the employee profile");
+          await closeDialog(page,"#detail");
+          await guide.locator(sel("guide-open")).click();
+          await contains(guide.locator("h2"),"Your workday summary");
+          assert.equal(await guide.locator(".is-done").count(),4);
+          await contains(page.locator(".people-grid"),"DEMO-020");
+          await screenshot(page,key+"-complete");
+          await checkGeometry(page);
+          assert.deepEqual(errors,[]);
+        });
+      }finally{await context.close()}
+    }
     // Real workflows are run separately with a fresh sample state and motion enabled.
     for (const [w,h] of [[390,844],[1440,900]]) {
       const key="interaction-"+w;
