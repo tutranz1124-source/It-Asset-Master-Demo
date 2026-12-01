@@ -1482,3 +1482,28 @@ dialog[open]::backdrop{animation:backdrop-in var(--demo-motion) var(--demo-ease)
 .workday-sequence li.is-done span{color:#36674d}
 @media(max-width:1100px){.workday-sequence>ol{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){.workday-sequence{padding:10px}.workday-sequence>ol{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.workday-sequence li{padding:7px}.workday-sequence li:last-child{grid-column:1/-1}.workday-sequence li strong{font-size:.76rem}}
+
+/* DP-14G — fictional request briefs, in-form assistance and technical disclosure. */
+.request-brief{margin:12px 0 16px;padding:15px 16px;background:#faf9fc;border:1px solid var(--line);border-radius:11px}
+.request-brief-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.request-label{font-size:.69rem;letter-spacing:.06em;font-weight:750;color:#a92143}
+.request-brief-head small{font-size:.75rem;color:var(--muted)}
+.request-brief h3{font-size:1rem;margin:8px 0 5px;line-height:1.4}
+.request-brief p,.portfolio-context p{font-size:.83rem;line-height:1.6;margin:5px 0}
+.request-target{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:10px 0}
+.request-target small{font-size:.72rem;color:var(--muted)}
+.request-target strong{font-size:.8rem;overflow-wrap:anywhere}
+.request-brief summary,.portfolio-context summary{cursor:pointer;min-height:38px;align-content:center;font-size:.8rem;font-weight:650}
+.request-brief details,.portfolio-context details{border-top:1px solid var(--line);padding-top:5px}
+.request-hint{background:#fff5f7;border:1px solid #efdce4;border-left:3px solid #cf2445;border-radius:8px;padding:11px 13px;margin:0 0 12px;min-width:0}
+.request-hint small{display:block;color:#80505e;font-size:.7rem;line-height:1.5}
+.request-hint strong{display:block;font-size:.84rem;margin:3px 0}
+.request-hint p{font-size:.82rem;line-height:1.5;margin:4px 0 7px;overflow-wrap:anywhere}
+.portfolio-context{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin:0 0 20px}
+.portfolio-context h2{font-size:1.12rem;margin:4px 0}
+.portfolio-context details{margin-top:12px}
+.portfolio-rules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:6px 0 12px}
+.portfolio-rules>div{background:#f8f7fb;border-radius:8px;padding:11px;min-width:0}
+.portfolio-rules strong{font-size:.84rem}
+.portfolio-rules p{color:var(--muted);font-size:.77rem}
+@media(max-width:700px){.request-brief,.portfolio-context{padding:12px}.request-brief summary,.portfolio-context summary{min-height:44px}.portfolio-rules{grid-template-columns:minmax(0,1fr)}.request-hint{padding:10px}}
