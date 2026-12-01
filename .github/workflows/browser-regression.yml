@@ -1,0 +1,64 @@
+name: Web Demo Browser Regression
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - index.html
+      - app.js
+      - model.js
+      - demo-ui.css
+      - demo-motion-dp03.js
+      - 'tests/browser/**'
+      - '.github/workflows/browser-regression.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-browser-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install test-only browser tooling
+        run: |
+          npm install --prefix tests/browser --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          node tests/browser/node_modules/playwright/cli.js install --with-deps chromium
+      - name: Check JavaScript syntax
+        run: |
+          node --check app.js
+          node --check model.js
+          node --check demo-motion-dp03.js
+          node --check tests/browser/smoke.cjs
+      - name: Start local demo and run browser checks
+        shell: bash
+        run: |
+          mkdir -p test-results/browser
+          python3 -m http.server 8080 --bind 127.0.0.1 >test-results/browser/server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:8080/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:8080/ >/dev/null
+          node tests/browser/smoke.cjs
+      - name: Upload browser screenshots and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-browser-${{ github.run_id }}
+          path: test-results/browser/
+          if-no-files-found: warn
+          retention-days: 7
