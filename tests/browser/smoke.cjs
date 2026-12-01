@@ -172,6 +172,48 @@ async function main() {
         await runCase(key+"-runtime",page,async()=>assert.deepEqual(errors,[]));
       } finally { await context.close(); }
     }
+    // DP-14A: verify that the guide responds to actual model actions, not navigation alone.
+    for (const [w,h] of [[390,844],[1440,900]]) {
+      const key="business-guide-"+w;
+      const {context,page,errors}=await openPage(browser,w,h);
+      try {
+        await runCase(key,page,async()=>{
+          await page.locator("#workspace "+sel("guide-start")).click();
+          const guide=page.locator("#business-guide");
+          await contains(guide.locator("h2"),"Retain verified inventory");
+          assert.equal(await guide.locator(".is-done").count(),0);
+          await navigate(page,"report");
+          assert.equal(await guide.locator(".is-done").count(),0);
+          await guide.locator(sel("guide-open")).click();
+          await visible(page.locator('.comparison-record[data-asset-id="DEMO-ASSET-004"][open]'));
+          await page.locator("#workspace "+sel("review-keep","DEMO-ASSET-004")).click();
+          await page.locator('#review-form [name="reason"]').fill("Fictional physical verification: spare laptop remains in Office A, unassigned.");
+          await page.locator('#review-form button[type="submit"]').click();
+          await page.locator("#create-dialog").waitFor({state:"hidden"});
+          await contains(guide.locator("h2"),"Verify a repair return");
+          assert.equal(await guide.locator(".is-done").count(),1);
+          await guide.locator(sel("guide-open")).click();
+          await page.locator("#workspace "+sel("apply")).first().click();
+          await page.locator('#review-form [name="reason"]').fill("Fictional return inspection confirms the repair laptop is available.");
+          await page.locator('#review-form button[type="submit"]').click();
+          assert.ok(await page.locator("#create-dialog").evaluate(el=>el.open));
+          const boxes=page.locator('#review-form input[type="checkbox"][required]');
+          for(let i=0;i<await boxes.count();i++)await boxes.nth(i).check();
+          await page.locator('#review-form button[type="submit"]').click();
+          await page.locator("#create-dialog").waitFor({state:"hidden"});
+          await contains(guide.locator("h2"),"Review the management report");
+          assert.equal(await guide.locator(".is-done").count(),2);
+          await guide.locator(sel("guide-open")).click();
+          await contains(guide.locator("h2"),"Your workday summary");
+          assert.equal(await guide.locator(".is-done").count(),3);
+          await screenshot(page,key+"-complete");
+          await checkGeometry(page);
+          await guide.locator(sel("guide-exit")).last().click();
+          assert.equal(await guide.isVisible(),false);
+          assert.deepEqual(errors,[]);
+        });
+      }finally{await context.close()}
+    }
     // Real workflows are run separately with a fresh sample state and motion enabled.
     for (const [w,h] of [[390,844],[1440,900]]) {
       const key="interaction-"+w;
