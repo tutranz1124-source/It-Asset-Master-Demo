@@ -262,6 +262,56 @@ async function main() {
         });
       }finally{await context.close()}
     }
+    // DP-14C: maintenance must follow the recorded inspection/repair/return sequence.
+    for(const [w,h] of [[390,844],[1440,900]]){
+      const key="maintenance-"+w;
+      const {context,page,errors}=await openPage(browser,w,h);
+      try{
+        await runCase(key,page,async()=>{
+          const guide=page.locator("#business-guide");
+          await page.locator("#workspace "+sel("guide-maintenance")).click();
+          await contains(guide.locator("h2"),"Record the reported fault");
+          await page.locator("#workspace "+sel("detail","DEMO-ASSET-001")).click();
+          async function addNote(title,body){
+            await page.locator("#detail "+sel("detail-tab","journal")).click();
+            const composer=page.locator(".note-compose");
+            if(!(await composer.evaluate(el=>el.open)))await composer.locator("summary").click();
+            await page.locator('#note-form [name="scope"]').selectOption("Device");
+            await page.locator('#note-form [name="session"]').fill(title);
+            await page.locator('#note-form [name="detail"]').fill(body);
+            await page.locator('#note-form button[type="submit"]').click();
+            await contains(page.locator(".journal-timeline"),body);
+          }
+          async function changeStatus(status,reason,heading){
+            await page.locator("#detail "+sel("detail-tab","edit")).click();
+            assert.equal(await page.locator('#edit-form [name="staffId"]').inputValue(),"DEMO-EMP-001");
+            await page.locator('#edit-form [name="status"]').selectOption(status);
+            await page.locator('#edit-form [name="reason"]').fill(reason);
+            const boxes=page.locator('#edit-form input[type="checkbox"][required]');
+            assert.ok(await boxes.count()>0,"Expected operational evidence");
+            await page.locator('#edit-form button[type="submit"]').click();
+            await contains(guide.locator("h2"),heading);
+            for(const box of await boxes.all())await box.check();
+            await page.locator('#edit-form button[type="submit"]').click();
+          }
+          await addNote("Fault inspection","Fictional keyboard fault inspection recorded.");
+          await contains(guide.locator("h2"),"Confirm repair intake");
+          await changeStatus("In Repair","Fictional repair intake confirmed.","Confirm repair intake");
+          await contains(guide.locator("h2"),"Document the repair result");
+          await addNote("Repair completion","Fictional keyboard repair and testing completed.");
+          await contains(guide.locator("h2"),"Return equipment to service");
+          await changeStatus("Checked Out","Fictional return handover to Alex confirmed.","Return equipment to service");
+          await closeDialog(page,"#detail");
+          await contains(guide.locator("h2"),"Your workday summary");
+          assert.equal(await guide.locator(".is-done").count(),4);
+          await contains(page.locator(".asset-grid"),"Alex Example");
+          await contains(page.locator(".asset-grid"),"Checked Out");
+          await screenshot(page,key+"-complete");
+          await checkGeometry(page);
+          assert.deepEqual(errors,[]);
+        });
+      }finally{await context.close()}
+    }
     // Real workflows are run separately with a fresh sample state and motion enabled.
     for (const [w,h] of [[390,844],[1440,900]]) {
       const key="interaction-"+w;
