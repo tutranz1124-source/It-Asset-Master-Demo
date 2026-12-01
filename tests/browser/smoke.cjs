@@ -167,7 +167,24 @@ async function main() {
           }else{
             assert.equal(await page.locator("#compact-nav-toggle").isVisible(),false);
             await visible(page.locator("#workspace-navigation"));
+            const desktop=page.locator("#desktop-nav-toggle");
+            await visible(desktop);
+            const before=await page.locator("main").evaluate(el=>el.getBoundingClientRect().width);
+            await desktop.click();
+            assert.equal(await desktop.getAttribute("aria-expanded"),"false");
+            assert.equal(await page.locator("#workspace-navigation").isVisible(),false);
+            assert.ok(await page.locator("main").evaluate(el=>el.getBoundingClientRect().width)>before+100);
+            await contains(page.locator("#workspace h1"),"Devices");
+            await checkGeometry(page);
+            await desktop.click();
+            assert.equal(await desktop.getAttribute("aria-expanded"),"true");
+            await visible(page.locator("#workspace-navigation"));
           }
+          const portfolio=page.locator(".portfolio-link");
+          await visible(portfolio);
+          assert.equal(await portfolio.getAttribute("href"),"https://www.tutranz1124.com/");
+          assert.equal(await portfolio.getAttribute("target"),"_blank");
+          await checkGeometry(page);
         });
         await runCase(key+"-runtime",page,async()=>assert.deepEqual(errors,[]));
       } finally { await context.close(); }
