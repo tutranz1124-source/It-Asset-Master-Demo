@@ -31,6 +31,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Run dependency-free business flow regression
+        run: node tests/browser/business-flow.cjs
       - name: Install test-only browser tooling
         run: |
           npm install --prefix tests/browser --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
