@@ -309,10 +309,9 @@ function businessCaseAction(kind,label,action){
  const saved=completedCases.get(kind);
  return saved?'<span class="case-status">✓ Completed this session</span>'+button("Review workday","guide-management","","secondary"):button(label,action,"","secondary");
 }
-function renderBusinessGuide(){
- const root=$("#business-guide");if(!root)return;
- root.hidden=!businessGuide;if(!businessGuide){root.innerHTML="";return;}
- const onboarding=businessGuide.kind==="onboarding",maintenance=businessGuide.kind==="maintenance",returning=businessGuide.kind==="return",steps=returning?returnSteps:maintenance?maintenanceSteps:onboarding?onboardingSteps:guideSteps;
+function updateGuideMilestones(){
+ if(!businessGuide)return;
+ const onboarding=businessGuide.kind==="onboarding",maintenance=businessGuide.kind==="maintenance",returning=businessGuide.kind==="return";
  const p=guideProgress();
  if(onboarding){
   if(!p.documented||p.blocked)businessGuide.profileViewed=false;
@@ -321,8 +320,13 @@ function renderBusinessGuide(){
   if(!p.released||p.blocked)businessGuide.profileViewed=false;
   else if(!selected&&view==="staff"&&(site==="All sites"||site===returnSpec.site)&&matches(p.person.name,p.person.email,p.person.role,p.person.site))businessGuide.profileViewed=true;
  }else if(!maintenance){if(!p.keep||!p.applied)businessGuide.reportViewed=false;else if(view==="report"&&site==="All sites")businessGuide.reportViewed=true;}
- const progress=guideProgress(),step=steps[progress.step];
  rememberCompletedCase();
+}
+function renderBusinessGuide(){
+ const root=$("#business-guide");if(!root)return;
+ root.hidden=!businessGuide;if(!businessGuide){root.innerHTML="";return;}
+ const onboarding=businessGuide.kind==="onboarding",maintenance=businessGuide.kind==="maintenance",returning=businessGuide.kind==="return",steps=returning?returnSteps:maintenance?maintenanceSteps:onboarding?onboardingSteps:guideSteps;
+ const progress=guideProgress(),step=steps[progress.step];
  const current=M.operationalReport(state,"All sites");
  const completed=onboarding||maintenance||returning?progress.completed:[progress.keep,progress.applied,progress.complete];
  const baseline=businessGuide.baseline;
@@ -373,6 +377,7 @@ function openBusinessStep(){
  $("#guide-title")?.focus({preventScroll:true});
 }
 function render(){
+ updateGuideMilestones();
  $("#workspace").dataset.page=view;
  $("#banner").textContent=(state.assets.length||state.staff.length)?"Sample workspace · session only":"Empty workspace · session only";
  $("#workspace-name").textContent=({overview:"Overview",assets:"Devices",staff:"People",reconcile:"Compare records",queue:"Review updates",activity:"Activity",fleet:"Fleet overview",report:"Reports"})[view];
