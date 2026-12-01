@@ -1418,3 +1418,19 @@ dialog[open]::backdrop{animation:backdrop-in var(--demo-motion) var(--demo-ease)
  .case-intro-counts strong{font-size:1.4rem}
  .guide-actions>.btn{min-height:44px}
 }
+
+/* DP-14B — business case selection and onboarding progress. */
+.business-cases{margin:0 0 24px}
+.case-heading{margin-bottom:12px}
+.case-heading h2{font-size:1.25rem;letter-spacing:-.025em}
+.case-heading p{color:var(--muted);font-size:.85rem;margin:5px 0 0}
+.case-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.case-card{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:18px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--demo-shadow);min-width:0}
+.case-card>div{flex:1;min-width:0}
+.case-card small{font-size:.68rem;color:#a92143;font-weight:700;letter-spacing:.045em}
+.case-card h3{font-size:1.04rem;line-height:1.4;margin:4px 0}
+.case-card p{font-size:.83rem;color:var(--muted);line-height:1.55;margin:5px 0 0}
+.case-card>.btn{margin-top:auto;width:100%;text-align:left;justify-content:flex-start;color:#a92143}
+.guide-steps.four-steps{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:1100px){.guide-steps.four-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.case-grid,.guide-steps.four-steps{grid-template-columns:minmax(0,1fr)}.case-card{padding:14px}.case-card>.btn{min-height:44px}}
