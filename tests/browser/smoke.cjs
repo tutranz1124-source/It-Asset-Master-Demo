@@ -178,7 +178,7 @@ async function main() {
       const {context,page,errors}=await openPage(browser,w,h);
       try {
         await runCase(key,page,async()=>{
-          await page.locator("#workspace "+sel("guide-start")).click();
+          await page.locator("#workspace "+sel("guide-inventory")).click();
           const guide=page.locator("#business-guide");
           await contains(guide.locator("h2"),"Retain verified inventory");
           assert.equal(await guide.locator(".is-done").count(),0);
@@ -418,6 +418,72 @@ async function main() {
           await navigate(page,"report");
           await contains(review,"0 of 4");
           await contains(review,"0 new records");
+          assert.deepEqual(errors,[]);
+        });
+      }finally{await context.close()}
+    }
+    // DP-14F: continuous workday navigation, pause/resume and no automatic mutations.
+    for(const [w,h] of [[390,844],[1440,900]]){
+      const key="continuous-workday-"+w;
+      const {context,page,errors}=await openPage(browser,w,h);
+      try{
+        await runCase(key,page,async()=>{
+          const guide=page.locator("#business-guide");
+          await page.locator("#workspace "+sel("guide-workday")).click();
+          await contains(guide.locator("h2"),"Retain verified inventory");
+          await contains(guide.locator(".workday-sequence"),"0 OF 4 CASES COMPLETED");
+          assert.equal(await guide.locator(sel("guide-next-case")).count(),0);
+          await page.locator("#workspace "+sel("review-keep","DEMO-ASSET-004")).click();
+          await page.locator('#review-form [name="reason"]').fill("Fictional physical custody verified.");
+          await page.locator('#review-form button[type="submit"]').click();
+          await page.locator("#create-dialog").waitFor({state:"hidden"});
+          await guide.locator(sel("guide-open")).click();
+          await page.locator("#workspace "+sel("apply")).first().click();
+          await page.locator('#review-form [name="reason"]').fill("Fictional repair return verified.");
+          for(const box of await page.locator('#review-form input[type="checkbox"][required]').all())await box.check();
+          await page.locator('#review-form button[type="submit"]').click();
+          await page.locator("#create-dialog").waitFor({state:"hidden"});
+          await guide.locator(sel("guide-open")).click();
+          await contains(guide.locator("h2"),"Your workday summary");
+          await guide.locator(sel("guide-next-case")).click();
+          await contains(guide.locator("h2"),"Register the new designer");
+          await page.locator("#workspace "+sel("create-staff")).click();
+          await page.locator('#create-form [name="name"]').fill("Sam Demo");
+          await page.locator('#create-form [name="role"]').fill("Designer");
+          await page.locator('#create-form [name="site"]').selectOption("Demo Office A");
+          await page.locator('#create-form button[type="submit"]').click();
+          await page.locator("#create-dialog").waitFor({state:"hidden"});
+          await contains(guide.locator("h2"),"Allocate available equipment");
+          await guide.locator(sel("guide-pause")).first().click();
+          assert.equal(await guide.isVisible(),false);
+          await navigate(page,"overview");
+          await contains(page.locator(".business-cases"),"1 of 4");
+          await page.locator("#workspace "+sel("guide-workday")).first().click();
+          await contains(guide.locator("h2"),"Allocate available equipment");
+          await page.locator("#workspace "+sel("detail","DEMO-ASSET-020")).click();
+          await page.locator("#detail "+sel("detail-tab","edit")).click();
+          const staffSelect=page.locator('#edit-form [name="staffId"]');
+          const newId=await staffSelect.locator("option").filter({hasText:"Sam Demo"}).getAttribute("value");
+          assert.ok(newId);
+          await staffSelect.selectOption(newId);
+          await page.locator('#edit-form [name="reason"]').fill("Fictional equipment handover verified.");
+          for(const box of await page.locator('#edit-form input[type="checkbox"][required]').all())await box.check();
+          await page.locator('#edit-form button[type="submit"]').click();
+          await page.locator("#detail "+sel("detail-tab","journal")).click();
+          const composer=page.locator(".note-compose");
+          if(!(await composer.evaluate(el=>el.open)))await composer.locator("summary").click();
+          await page.locator('#note-form [name="scope"]').selectOption("Assignment");
+          await page.locator('#note-form [name="session"]').fill("Equipment handover");
+          await page.locator('#note-form [name="detail"]').fill("Fictional equipment setup recorded.");
+          await page.locator('#note-form button[type="submit"]').click();
+          await closeDialog(page,"#detail");
+          await guide.locator(sel("guide-open")).click();
+          await contains(guide.locator("h2"),"Your workday summary");
+          await guide.locator(sel("guide-next-case")).click();
+          await contains(guide.locator("h2"),"Record the reported fault");
+          await contains(guide.locator(".workday-sequence"),"2 OF 4 CASES COMPLETED");
+          await screenshot(page,key+"-resumed");
+          await checkGeometry(page);
           assert.deepEqual(errors,[]);
         });
       }finally{await context.close()}
