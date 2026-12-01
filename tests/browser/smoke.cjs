@@ -40,8 +40,8 @@ async function geometry(page, modal = false) {
     const box = modal ? document.querySelector("dialog[open]:last-of-type") || [...document.querySelectorAll("dialog[open]")].at(-1) : null;
     const rect = box?.getBoundingClientRect();
     const overflow = [];
-    const scope = modal && box ? box : document.querySelector("#workspace");
-    for (const el of scope.querySelectorAll("button,input:not([type=checkbox]),select,textarea,.asset-card,.people-card,.event-card,.comparison-record")) {
+    const scope = modal && box ? box : document.querySelector("main");
+    for (const el of scope.querySelectorAll("button,input:not([type=checkbox]),select,textarea,.asset-card,.people-card,.event-card,.comparison-record,.request-hint,.request-brief,.workday-sequence,.workday-review")) {
       if (!el.getClientRects().length || el.closest("[hidden]") || el.closest(".table-wrap")) continue;
       const r = el.getBoundingClientRect();
       if (r.width && (r.left < -2 || r.right > root.clientWidth + 2)) overflow.push({ tag: el.tagName, class: String(el.className).slice(0,100), left: Math.round(r.left), right: Math.round(r.right) });
@@ -136,7 +136,7 @@ async function main() {
         await runCase(key+"-device-modal",page,async()=>{
           const opener=await device(page);
           for(const tab of ["overview","edit","journal"]){
-            await page.locator("#detail "+sel("detail-tab",tab)).click();
+            await page.locator("#detail .detail-tabs "+sel("detail-tab",tab)).click();
             await visible(page.locator('[data-detail-panel="'+tab+'"]:not([hidden])'));
             await screenshot(page,key+"-device-"+tab,{fullPage:false});
             await checkGeometry(page,true);
@@ -232,7 +232,7 @@ async function main() {
           await contains(guide.locator("h2"),"Allocate available equipment");
           await guide.locator(sel("guide-open")).click();
           await page.locator("#workspace "+sel("detail","DEMO-ASSET-020")).click();
-          await page.locator("#detail "+sel("detail-tab","edit")).click();
+          await page.locator("#detail .detail-tabs "+sel("detail-tab","edit")).click();
           const staffSelect=page.locator('#edit-form [name="staffId"]');
           const newId=await staffSelect.locator("option").filter({hasText:"Sam Demo"}).getAttribute("value");
           assert.ok(newId);
@@ -244,8 +244,8 @@ async function main() {
           for(const box of await page.locator('#edit-form input[type="checkbox"][required]').all())await box.check();
           await page.locator('#edit-form button[type="submit"]').click();
           await contains(guide.locator("h2"),"Document the handover");
-          await page.locator("#detail "+sel("detail-tab","journal")).click();
-          await page.locator(".note-compose summary").click();
+          await page.locator("#detail .detail-tabs "+sel("detail-tab","journal")).click();
+          if(!(await page.locator(".note-compose").evaluate(el=>el.open)))await page.locator(".note-compose summary").click();
           await page.locator('#note-form [name="scope"]').selectOption("Assignment");
           await page.locator('#note-form [name="session"]').fill("Equipment handover");
           await page.locator('#note-form [name="detail"]').fill("Fictional setup and handover recorded.");
@@ -273,7 +273,7 @@ async function main() {
           await contains(guide.locator("h2"),"Record the reported fault");
           await page.locator("#workspace "+sel("detail","DEMO-ASSET-001")).click();
           async function addNote(title,body){
-            await page.locator("#detail "+sel("detail-tab","journal")).click();
+            await page.locator("#detail .detail-tabs "+sel("detail-tab","journal")).click();
             const composer=page.locator(".note-compose");
             if(!(await composer.evaluate(el=>el.open)))await composer.locator("summary").click();
             await page.locator('#note-form [name="scope"]').selectOption("Device");
@@ -283,7 +283,7 @@ async function main() {
             await contains(page.locator(".journal-timeline"),body);
           }
           async function changeStatus(status,reason,heading){
-            await page.locator("#detail "+sel("detail-tab","edit")).click();
+            await page.locator("#detail .detail-tabs "+sel("detail-tab","edit")).click();
             assert.equal(await page.locator('#edit-form [name="staffId"]').inputValue(),"DEMO-EMP-001");
             await page.locator('#edit-form [name="status"]').selectOption(status);
             await page.locator('#edit-form [name="reason"]').fill(reason);
@@ -323,7 +323,7 @@ async function main() {
           await contains(guide.locator("h2"),"Record equipment recovery");
           await page.locator("#workspace "+sel("detail","DEMO-ASSET-017")).click();
           async function addReturnNote(title,body,scope){
-            await page.locator("#detail "+sel("detail-tab","journal")).click();
+            await page.locator("#detail .detail-tabs "+sel("detail-tab","journal")).click();
             const composer=page.locator(".note-compose");
             if(!(await composer.evaluate(el=>el.open)))await composer.locator("summary").click();
             await page.locator('#note-form [name="scope"]').selectOption(scope);
@@ -336,7 +336,7 @@ async function main() {
           await contains(guide.locator("h2"),"Inspect the returned device");
           await addReturnNote("Return inspection","Fictional inspection confirms readiness.","Device");
           await contains(guide.locator("h2"),"Verify and release equipment");
-          await page.locator("#detail "+sel("detail-tab","edit")).click();
+          await page.locator("#detail .detail-tabs "+sel("detail-tab","edit")).click();
           await page.locator('#edit-form [name="staffId"]').selectOption("");
           assert.equal(await page.locator('#edit-form [name="status"]').inputValue(),"Available");
           await page.locator('#edit-form [name="reason"]').fill("Fictional custody recovery and readiness confirmed.");
@@ -348,7 +348,7 @@ async function main() {
           await ready.check();
           await page.locator('#edit-form button[type="submit"]').click();
           await contains(guide.locator("h2"),"Review released custody");
-          await page.locator("#detail "+sel("detail-tab","journal")).click();
+          await page.locator("#detail .detail-tabs "+sel("detail-tab","journal")).click();
           await contains(page.locator(".journal-timeline"),"Fictional notebook and accessories recovered.");
           await contains(page.locator(".journal-timeline"),"Fictional inspection confirms readiness.");
           await closeDialog(page,"#detail");
@@ -461,7 +461,7 @@ async function main() {
           await page.locator("#workspace "+sel("guide-workday")).first().click();
           await contains(guide.locator("h2"),"Allocate available equipment");
           await page.locator("#workspace "+sel("detail","DEMO-ASSET-020")).click();
-          await page.locator("#detail "+sel("detail-tab","edit")).click();
+          await page.locator("#detail .detail-tabs "+sel("detail-tab","edit")).click();
           const staffSelect=page.locator('#edit-form [name="staffId"]');
           const newId=await staffSelect.locator("option").filter({hasText:"Sam Demo"}).getAttribute("value");
           assert.ok(newId);
@@ -469,7 +469,7 @@ async function main() {
           await page.locator('#edit-form [name="reason"]').fill("Fictional equipment handover verified.");
           for(const box of await page.locator('#edit-form input[type="checkbox"][required]').all())await box.check();
           await page.locator('#edit-form button[type="submit"]').click();
-          await page.locator("#detail "+sel("detail-tab","journal")).click();
+          await page.locator("#detail .detail-tabs "+sel("detail-tab","journal")).click();
           const composer=page.locator(".note-compose");
           if(!(await composer.evaluate(el=>el.open)))await composer.locator("summary").click();
           await page.locator('#note-form [name="scope"]').selectOption("Assignment");
@@ -508,7 +508,7 @@ async function main() {
           await page.locator("#create-dialog").waitFor({state:"hidden"});
           await guide.locator(sel("guide-open")).click();
           await page.locator("#workspace "+sel("detail","DEMO-ASSET-020")).click();
-          await page.locator("#detail "+sel("detail-tab","edit")).click();
+          await page.locator("#detail .detail-tabs "+sel("detail-tab","edit")).click();
           await contains(page.locator("#edit-form .request-hint"),"Checked Out");
           assert.equal(await page.locator('#edit-form [name="staffId"]').inputValue(),"");
           const staffSelect=page.locator('#edit-form [name="staffId"]');
@@ -522,7 +522,7 @@ async function main() {
           await closeDialog(page,"#detail");
           await guide.locator(sel("guide-exit")).click();
           await page.locator("#workspace "+sel("detail","DEMO-ASSET-020")).click();
-          await page.locator("#detail "+sel("detail-tab","edit")).click();
+          await page.locator("#detail .detail-tabs "+sel("detail-tab","edit")).click();
           assert.equal(await page.locator("#edit-form .request-hint").count(),0);
           await closeDialog(page,"#detail");
           assert.deepEqual(errors,[]);
@@ -536,16 +536,16 @@ async function main() {
       try {
         await runCase(key+"-journal-draft",page,async()=>{
           await device(page);
-          await page.locator("#detail "+sel("detail-tab","edit")).click();
+          await page.locator("#detail .detail-tabs "+sel("detail-tab","edit")).click();
           await page.locator('#edit-form [name="name"]').fill("DP13 draft device");
-          await page.locator("#detail "+sel("detail-tab","journal")).click();
-          await page.locator(".note-compose summary").click();
+          await page.locator("#detail .detail-tabs "+sel("detail-tab","journal")).click();
+          if(!(await page.locator(".note-compose").evaluate(el=>el.open)))await page.locator(".note-compose summary").click();
           await page.locator('#note-form [name="session"]').fill("DP13 fictional note");
           await page.locator('#note-form [name="detail"]').fill("Browser regression test note.");
           await page.locator('#note-form button[type="submit"]').click();
           await contains(page.locator("#detail-feedback"),"Note added");
           await contains(page.locator(".journal-timeline"),"Browser regression test note.");
-          await page.locator("#detail "+sel("detail-tab","edit")).click();
+          await page.locator("#detail .detail-tabs "+sel("detail-tab","edit")).click();
           assert.equal(await page.locator('#edit-form [name="name"]').inputValue(),"DP13 draft device");
           await page.locator('#edit-form button[type="submit"]').click();
           await contains(page.locator("#detail-title"),"DP13 draft device");
@@ -553,7 +553,7 @@ async function main() {
         });
         await runCase(key+"-correction",page,async()=>{
           await device(page);
-          await page.locator("#detail "+sel("detail-tab","journal")).click();
+          await page.locator("#detail .detail-tabs "+sel("detail-tab","journal")).click();
           const note=page.locator(".journal-timeline .event-card").filter({hasText:"Browser regression test note."});
           await note.locator(sel("correct-note")).click();
           await visible(page.locator("#create-dialog[open]"));
