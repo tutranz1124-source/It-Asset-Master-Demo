@@ -488,6 +488,47 @@ async function main() {
         });
       }finally{await context.close()}
     }
+    // DP-14G: narrative and matching in-form guidance do not confirm actions.
+    for(const [w,h] of [[390,844],[1440,900]]){
+      const key="request-context-"+w;
+      const {context,page,errors}=await openPage(browser,w,h);
+      try{
+        await runCase(key,page,async()=>{
+          await contains(page.locator(".portfolio-context"),"Business rules behind the interface");
+          await page.locator("#workspace "+sel("guide-onboarding")).click();
+          const guide=page.locator("#business-guide");
+          await contains(guide.locator(".request-brief"),"People operations");
+          await page.locator("#workspace "+sel("create-staff")).click();
+          await contains(page.locator("#create-form .request-hint"),"Sam Demo");
+          assert.equal(await page.locator('#create-form [name="name"]').inputValue(),"");
+          await page.locator('#create-form [name="name"]').fill("Sam Demo");
+          await page.locator('#create-form [name="role"]').fill("Designer");
+          await page.locator('#create-form [name="site"]').selectOption("Demo Office A");
+          await page.locator('#create-form button[type="submit"]').click();
+          await page.locator("#create-dialog").waitFor({state:"hidden"});
+          await guide.locator(sel("guide-open")).click();
+          await page.locator("#workspace "+sel("detail","DEMO-ASSET-020")).click();
+          await page.locator("#detail "+sel("detail-tab","edit")).click();
+          await contains(page.locator("#edit-form .request-hint"),"Checked Out");
+          assert.equal(await page.locator('#edit-form [name="staffId"]').inputValue(),"");
+          const staffSelect=page.locator('#edit-form [name="staffId"]');
+          const newId=await staffSelect.locator("option").filter({hasText:"Sam Demo"}).getAttribute("value");
+          await staffSelect.selectOption(newId);
+          const checks=page.locator('#edit-form input[type="checkbox"][required]');
+          assert.ok(await checks.count()>0);
+          for(const box of await checks.all())assert.equal(await box.isChecked(),false);
+          await screenshot(page,key+"-edit");
+          await checkGeometry(page,true);
+          await closeDialog(page,"#detail");
+          await guide.locator(sel("guide-exit")).click();
+          await page.locator("#workspace "+sel("detail","DEMO-ASSET-020")).click();
+          await page.locator("#detail "+sel("detail-tab","edit")).click();
+          assert.equal(await page.locator("#edit-form .request-hint").count(),0);
+          await closeDialog(page,"#detail");
+          assert.deepEqual(errors,[]);
+        });
+      }finally{await context.close()}
+    }
     // Real workflows are run separately with a fresh sample state and motion enabled.
     for (const [w,h] of [[390,844],[1440,900]]) {
       const key="interaction-"+w;
