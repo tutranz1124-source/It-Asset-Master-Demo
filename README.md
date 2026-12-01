@@ -109,3 +109,18 @@ Shared timing tokens coordinate navigation, detail tabs, inventory layout switch
 ## DP-12 — responsive workspace (V19)
 
 The existing navigation becomes an accessible inline disclosure at widths of 900px and below, with one navigation tree for all screen sizes. It closes after successful page selection, supports Escape, preserves focus across responsive changes, and leaves the navigation available without the enhancement. The device profile becomes full-screen at 700px and below, with a separate scrolling body, stable tabs, safe-area spacing and touch-friendly controls. Smaller dialogs retain their native modal and anchored actions. Tablet card layouts, compact filters, narrow-screen toolbar stacking, landscape dialog sizing and 16px mobile form input text were refined in `demo-ui.css`. The model and motion engine are unchanged. All 24 isolated navigation-controller and static integration checks passed, as did JavaScript syntax. These are not real browser interaction or screenshot tests. Chromium was available in the authoring environment but public GitHub source retrieval failed at DNS resolution, so real browser visual verification and Pages deployment are pending. Local Codex fixes and Full Local App remain separate.
+
+## DP-13 — browser regression and screenshot baseline
+
+The Web Demo now has a test-only Chromium runner at `tests/browser/smoke.cjs` and a [GitHub Actions workflow](https://github.com/tutranz1124-source/It-Asset-Master-Demo/actions/workflows/browser-regression.yml). It runs against a local static server, not production, with no external application requests, secrets, or real data. The public application files are unchanged (V19).
+
+Coverage: all eight workspaces at 360, 390, 768, 900, 901, 1024, 1440 and 1920px, plus 844×390 landscape; both inventory layouts, device modal tabs, creation dialog, expanded activity/comparison records, viewport overflow, focus restoration and compact-menu Escape, reduced-motion preference, runtime errors, and mobile/desktop journal draft, correction, review, filtering and empty-workspace creation scenarios. Screenshots, failure screenshots, results.json and the static server log are uploaded for seven days. These are smoke/geometry checks and visual inspection artifacts, not automatic pixel-diff baselines or complete accessibility certification.
+
+To run locally, use Node 22 and Python 3. From the repository root, install test tooling once:
+
+```sh
+npm install --prefix tests/browser --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
+node tests/browser/node_modules/playwright/cli.js install chromium
+```
+
+In one terminal: `python -m http.server 8080 --bind 127.0.0.1`. In another: `node tests/browser/smoke.cjs`. Keep local test dependencies and `test-results/` out of commits. GitHub Actions pins Ubuntu 24.04 because the first run failed installing the older pinned Playwright browser on ubuntu-latest (26.04); no application assertions ran in that attempt. The revised workflow has not yet been verified green. Do not declare the demo browser-verified until the run passes and screenshot artifacts have been inspected. The local Full Local App and unpublished Codex changes remain out of scope.
