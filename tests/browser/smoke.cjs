@@ -142,6 +142,7 @@ async function main() {
             await checkGeometry(page,true);
           }
           await closeDialog(page,"#detail");
+          await page.waitForFunction(() => document.activeElement?.matches('.asset-card [data-action="detail"][data-id="DEMO-ASSET-001"]'));
           assert.ok(await opener.evaluate(el=>document.activeElement===el),"Device opener focus not restored");
         });
         await runCase(key+"-create-modal",page,async()=>{
@@ -151,6 +152,22 @@ async function main() {
           await screenshot(page,key+"-create",{fullPage:false});
           await checkGeometry(page,true);
           await closeDialog(page,"#create-dialog");
+        });
+        await runCase(key+"-keyboard-and-motion",page,async()=>{
+          assert.equal(await page.evaluate(()=>matchMedia("(prefers-reduced-motion: reduce)").matches),true);
+          await navigate(page,"assets");
+          if(w<=900){
+            const menu=page.locator("#compact-nav-toggle");
+            await menu.click();
+            const nav=page.locator('#workspace-navigation [data-view="assets"]');
+            await nav.focus();
+            await page.keyboard.press("Escape");
+            assert.equal(await menu.getAttribute("aria-expanded"),"false");
+            assert.ok(await menu.evaluate(el=>document.activeElement===el),"Menu focus not restored");
+          }else{
+            assert.equal(await page.locator("#compact-nav-toggle").isVisible(),false);
+            await visible(page.locator("#workspace-navigation"));
+          }
         });
         await runCase(key+"-runtime",page,async()=>assert.deepEqual(errors,[]));
       } finally { await context.close(); }
