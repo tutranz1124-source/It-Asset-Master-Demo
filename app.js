@@ -359,6 +359,7 @@ function workdayAction(){
  const next=nextWorkdayCase();
  if(!next){businessGuide=null;continuousWorkday=false;openManagementReview();return;}
  if(!workdayReady(next.kind)){
+  if(businessGuide)renderBusinessGuide();
   error="The next case ("+next.title+") needs its original fictional records. Review the workspace or explicitly reload sample data. No records were reset.";
   $("#notice").textContent=error;
   $("#notice").scrollIntoView({block:"nearest"});
@@ -755,10 +756,10 @@ document.addEventListener("change",e=>{
  if(form?.id==="note-form"&&e.target.name==="scope"&&e.target.value&&$("#detail-error").textContent==="Assignment context changed. Choose the note scope again before saving.")$("#detail-error").textContent="";
  if(form&&["edit-form","create-form"].includes(form.id)&&["staffId","status","site","category"].includes(e.target.name)){syncAssignment(form,e.target.name);refreshEvidence(form);}
 });
-$("#search").addEventListener("input",e=>{query=e.target.value;$("#workspace").innerHTML=({overview:overviewView,assets:assetsView,staff:staffView,reconcile:reconcileView,queue:queueView,activity:activityView,fleet:fleetView,report:reportView}[view])()});
+$("#search").addEventListener("input",e=>{query=e.target.value;updateGuideMilestones();$("#workspace").innerHTML=({overview:overviewView,assets:assetsView,staff:staffView,reconcile:reconcileView,queue:queueView,activity:activityView,fleet:fleetView,report:reportView}[view])();renderBusinessGuide()});
 $("#site").addEventListener("change",e=>{site=e.target.value;render()});
 $("#create-dialog").addEventListener("close",()=>{if($("#create-dialog").open)return;const saved=createOpener;createOpener=null;restoreFocus(saved,$("#detail").open?$("#detail").querySelector('.detail-tabs .btn.active'):$("#workspace"));});
-$("#detail").addEventListener("close",()=>{if($("#detail").open)return;selected=null;error="";clearTimeout(detailFeedbackTimer);const saved=detailOpener;detailOpener=null;restoreFocus(saved,$("#workspace"));});
+$("#detail").addEventListener("close",()=>{if($("#detail").open)return;selected=null;error="";clearTimeout(detailFeedbackTimer);const saved=detailOpener;detailOpener=null;updateGuideMilestones();renderBusinessGuide();restoreFocus(saved,$("#workspace"));});
 // Responsive disclosure: one navigation tree for desktop and compact screens.
 // The unenhanced navigation remains visible if JavaScript/media-query support is unavailable.
 function setupCompactNavigation(){
