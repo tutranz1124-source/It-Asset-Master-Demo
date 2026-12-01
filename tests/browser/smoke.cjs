@@ -1,0 +1,248 @@
+/* DP-13: real Chromium smoke + screenshot suite. No production data or services. */
+"use strict";
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const path = require("node:path");
+const { chromium } = require("playwright");
+
+const baseURL = process.env.DEMO_TEST_URL || "http://127.0.0.1:8080/";
+const origin = new URL(baseURL).origin;
+if (!["127.0.0.1", "localhost", "[::1]"].includes(new URL(baseURL).hostname)) {
+  throw new Error("Use a local static server, not a production or remote application.");
+}
+const out = path.resolve(process.env.DEMO_TEST_OUTPUT || "test-results/browser");
+const sizes = [
+  [360, 800], [390, 844], [768, 1024], [900, 850], [901, 850],
+  [1024, 768], [1440, 900], [1920, 1080], [844, 390]
+];
+const views = ["overview","assets","staff","reconcile","queue","activity","fleet","report"];
+const results = [];
+const sel = (action, id) => '[data-action="' + action + '"]' + (id === undefined ? "" : '[data-id="' + id + '"]');
+const visible = async (locator) => {
+  await locator.waitFor({ state: "visible", timeout: 5000 });
+};
+const contains = async (locator, expected) => {
+  await visible(locator);
+  assert.ok((await locator.innerText()).includes(expected), "Expected visible text: " + expected);
+};
+async function navigate(page, view) {
+  const button = page.locator('#workspace-navigation [data-view="' + view + '"]');
+  if (!(await button.isVisible())) await page.locator("#compact-nav-toggle").click();
+  await button.click();
+  await page.locator('#workspace[data-page="' + view + '"]').waitFor();
+  assert.equal(await button.getAttribute("aria-current"), "page");
+  await visible(page.locator("#workspace h1"));
+  if (page.viewportSize().width <= 900) assert.equal(await page.locator("#compact-nav-toggle").getAttribute("aria-expanded"), "false");
+}
+async function geometry(page, modal = false) {
+  return page.evaluate((modal) => {
+    const root = document.documentElement;
+    const box = modal ? document.querySelector("dialog[open]:last-of-type") || [...document.querySelectorAll("dialog[open]")].at(-1) : null;
+    const rect = box?.getBoundingClientRect();
+    const overflow = [];
+    const scope = modal && box ? box : document.querySelector("#workspace");
+    for (const el of scope.querySelectorAll("button,input:not([type=checkbox]),select,textarea,.asset-card,.people-card,.event-card,.comparison-record")) {
+      if (!el.getClientRects().length || el.closest("[hidden]") || el.closest(".table-wrap")) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width && (r.left < -2 || r.right > root.clientWidth + 2)) overflow.push({ tag: el.tagName, class: String(el.className).slice(0,100), left: Math.round(r.left), right: Math.round(r.right) });
+    }
+    return { width: root.clientWidth, scrollWidth: root.scrollWidth, viewportHeight: innerHeight,
+      dialog: rect ? { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom } : null,
+      overflow: overflow.slice(0, 15) };
+  }, modal);
+}
+async function screenshot(page, name, { fullPage = true } = {}) {
+  await page.screenshot({ path: path.join(out, name + ".png"), fullPage, animations: "disabled", timeout: 15000 });
+}
+async function checkGeometry(page, modal = false) {
+  const g = await geometry(page, modal);
+  assert.ok(g.scrollWidth <= g.width + 2, "Document overflow: " + JSON.stringify(g));
+  assert.equal(g.overflow.length, 0, "Viewport overflow: " + JSON.stringify(g));
+  if (modal) {
+    assert.ok(g.dialog, "Expected open dialog");
+    assert.ok(g.dialog.left >= -2 && g.dialog.right <= g.width + 2 && g.dialog.top >= -2 && g.dialog.bottom <= g.viewportHeight + 2, "Dialog bounds: " + JSON.stringify(g));
+  }
+}
+async function runCase(name, page, fn) {
+  try { await fn(); results.push({ name, status: "passed" }); console.log("PASS", name); }
+  catch (err) {
+    results.push({ name, status: "failed", error: String(err.stack || err) });
+    console.error("FAIL", name, err.message);
+    if (page) {
+      await screenshot(page, name.replace(/[^a-z0-9_-]/gi,"-") + "-failure", {fullPage:false}).catch(()=>{});
+    }
+  }
+}
+async function openPage(browser, width, height, reducedMotion = "reduce") {
+  const context = await browser.newContext({ viewport:{width,height}, reducedMotion, deviceScaleFactor:1, acceptDownloads:true, serviceWorkers:"block" });
+  const page = await context.newPage();
+  page.setDefaultTimeout(7000);
+  const errors = [];
+  page.on("pageerror", error => errors.push(String(error)));
+  page.on("requestfailed", request => {
+    if (["document","script","stylesheet"].includes(request.resourceType())) errors.push("Request failed: " + request.url());
+  });
+  page.on("response", response => {
+    if (response.status() >= 400 && ["document","script","stylesheet"].includes(response.request().resourceType())) errors.push("HTTP " + response.status() + ": " + response.url());
+  });
+  await context.route("**/*", async route => {
+    const url = new URL(route.request().url());
+    if (["http:","https:"].includes(url.protocol) && url.origin !== origin) {
+      errors.push("Unexpected external request: " + url.href);
+      await route.abort();
+    } else await route.continue();
+  });
+  await page.goto(baseURL, {waitUntil:"load"});
+  await visible(page.locator("#workspace h1"));
+  return {context,page,errors};
+}
+async function closeDialog(page, id) {
+  await page.keyboard.press("Escape");
+  await page.locator(id).waitFor({state:"hidden"});
+  assert.equal(await page.locator(id).evaluate(el => el.open), false);
+}
+async function device(page) {
+  await navigate(page,"assets");
+  const opener = page.locator('.asset-card ' + sel("detail","DEMO-ASSET-001"));
+  await opener.click();
+  await visible(page.locator("#detail[open]"));
+  return opener;
+}
+async function main() {
+  await fs.mkdir(out,{recursive:true});
+  const browser = await chromium.launch({headless:true});
+  try {
+    for (const [w,h] of sizes) {
+      const key = w + "x" + h;
+      const {context,page,errors} = await openPage(browser,w,h);
+      try {
+        for (const view of views) {
+          await runCase(key+"-"+view,page,async()=>{
+            await navigate(page,view);
+            if (view==="reconcile") await page.locator(".comparison-record summary").first().click();
+            if (view==="activity") await page.locator(".event-meta summary").first().click();
+            await screenshot(page,key+"-"+view);
+            await checkGeometry(page);
+          });
+        }
+        await runCase(key+"-inventory-list",page,async()=>{
+          await navigate(page,"assets");
+          await page.locator(sel("inventory-layout","list")).click();
+          await visible(page.locator(".inventory-table"));
+          await screenshot(page,key+"-inventory-list");
+          await checkGeometry(page);
+          await page.locator(sel("inventory-layout","cards")).click();
+        });
+        await runCase(key+"-device-modal",page,async()=>{
+          const opener=await device(page);
+          for(const tab of ["overview","edit","journal"]){
+            await page.locator("#detail "+sel("detail-tab",tab)).click();
+            await visible(page.locator('[data-detail-panel="'+tab+'"]:not([hidden])'));
+            await screenshot(page,key+"-device-"+tab,{fullPage:false});
+            await checkGeometry(page,true);
+          }
+          await closeDialog(page,"#detail");
+          assert.ok(await opener.evaluate(el=>document.activeElement===el),"Device opener focus not restored");
+        });
+        await runCase(key+"-create-modal",page,async()=>{
+          await navigate(page,"assets");
+          await page.locator("#workspace "+sel("create-asset")).click();
+          await visible(page.locator("#create-dialog[open]"));
+          await screenshot(page,key+"-create",{fullPage:false});
+          await checkGeometry(page,true);
+          await closeDialog(page,"#create-dialog");
+        });
+        await runCase(key+"-runtime",page,async()=>assert.deepEqual(errors,[]));
+      } finally { await context.close(); }
+    }
+    // Real workflows are run separately with a fresh sample state and motion enabled.
+    for (const [w,h] of [[390,844],[1440,900]]) {
+      const key="interaction-"+w;
+      const {context,page,errors}=await openPage(browser,w,h,"no-preference");
+      try {
+        await runCase(key+"-journal-draft",page,async()=>{
+          await device(page);
+          await page.locator("#detail "+sel("detail-tab","edit")).click();
+          await page.locator('#edit-form [name="name"]').fill("DP13 draft device");
+          await page.locator("#detail "+sel("detail-tab","journal")).click();
+          await page.locator(".note-compose summary").click();
+          await page.locator('#note-form [name="session"]').fill("DP13 fictional note");
+          await page.locator('#note-form [name="detail"]').fill("Browser regression test note.");
+          await page.locator('#note-form button[type="submit"]').click();
+          await contains(page.locator("#detail-feedback"),"Note added");
+          await contains(page.locator(".journal-timeline"),"Browser regression test note.");
+          await page.locator("#detail "+sel("detail-tab","edit")).click();
+          assert.equal(await page.locator('#edit-form [name="name"]').inputValue(),"DP13 draft device");
+          await page.locator('#edit-form button[type="submit"]').click();
+          await contains(page.locator("#detail-title"),"DP13 draft device");
+          await closeDialog(page,"#detail");
+        });
+        await runCase(key+"-correction",page,async()=>{
+          await device(page);
+          await page.locator("#detail "+sel("detail-tab","journal")).click();
+          const note=page.locator(".journal-timeline .event-card").filter({hasText:"Browser regression test note."});
+          await note.locator(sel("correct-note")).click();
+          await visible(page.locator("#create-dialog[open]"));
+          await contains(page.locator(".modal-original"),"Browser regression test note.");
+          await page.locator('#correction-form [name="detail"]').fill("DP13 follow-up correction.");
+          await page.locator('#correction-form button[type="submit"]').click();
+          await page.locator("#create-dialog").waitFor({state:"hidden"});
+          await contains(page.locator(".journal-timeline"),"DP13 follow-up correction.");
+          await contains(page.locator(".journal-timeline"),"Browser regression test note.");
+          await closeDialog(page,"#detail");
+        });
+        await runCase(key+"-review",page,async()=>{
+          await navigate(page,"queue");
+          const apply=page.locator("#workspace "+sel("apply")).first();
+          await apply.click();
+          await visible(page.locator("#review-form"));
+          await contains(page.locator(".modal-context"),"Staged previous value");
+          await page.locator('#review-form [name="reason"]').fill("DP13 fictional physical verification.");
+          await page.locator('#review-form button[type="submit"]').click();
+          assert.ok(await page.locator("#create-dialog").evaluate(el=>el.open),"Unverified correction must not apply");
+          const boxes=page.locator('#review-form input[type="checkbox"][required]');
+          for(let i=0;i<await boxes.count();i++) await boxes.nth(i).check();
+          await page.locator('#review-form button[type="submit"]').click();
+          await page.locator("#create-dialog").waitFor({state:"hidden"});
+          await contains(page.locator("#feedback"),"Verified correction applied");
+          await contains(page.locator(".queue-list"),"Completed");
+        });
+        await runCase(key+"-site-filter",page,async()=>{
+          await navigate(page,"assets");
+          await page.locator("#site").selectOption("Demo Office A");
+          for (const card of await page.locator(".asset-card").all()) await contains(card.locator(".asset-location"),"Demo Office A");
+          await page.locator("#search").fill("__no_matching_record__");
+          await contains(page.locator("#workspace"),"No matching assets");
+          await page.locator("#search").fill("");
+          await page.locator("#site").selectOption("All sites");
+        });
+        await runCase(key+"-empty-and-create",page,async()=>{
+          if (!(await page.locator(".demo-tools summary").isVisible())) await page.locator("#compact-nav-toggle").click();
+          await page.locator(".demo-tools summary").click();
+          page.once("dialog",d=>d.accept());
+          await page.locator(sel("empty")).click();
+          await navigate(page,"assets");
+          await contains(page.locator("#workspace"),"No matching assets");
+          await page.locator("#workspace "+sel("create-asset")).click();
+          await page.locator('#create-form [name="name"]').fill("DP13 fictional device");
+          const required=page.locator('#create-form input[type="checkbox"][required]');
+          for(let i=0;i<await required.count();i++) await required.nth(i).check();
+          const reason=page.locator('#create-form [name="reason"]');
+          if(await reason.count()) await reason.fill("DP13 fictional setup.");
+          await page.locator('#create-form button[type="submit"]').click();
+          await page.locator("#create-dialog").waitFor({state:"hidden"});
+          await contains(page.locator(".asset-grid"),"DP13 fictional device");
+          await screenshot(page,key+"-created-device");
+        });
+        await runCase(key+"-runtime",page,async()=>assert.deepEqual(errors,[]));
+      }finally{await context.close()}
+    }
+  }finally{
+    await browser.close();
+    await fs.writeFile(path.join(out,"results.json"),JSON.stringify({baseURL,results},null,2));
+    const failed=results.filter(x=>x.status==="failed");
+    console.log("Browser checks:",results.length-failed.length,"passed,",failed.length,"failed");
+    if(failed.length)process.exitCode=1;
+  }
+}
+main().catch(error=>{console.error(error);process.exitCode=1;});
