@@ -178,6 +178,43 @@ function onboardingProgress(g){
  const complete=Boolean(created&&allocated&&documented&&g.profileViewed&&!blocked);
  return {created,allocated,documented,person,note,blocked,step:!created?0:!allocated?1:!documented?2:3,complete,completed:[created,allocated,documented,complete]};
 }
+// Maintenance keeps the existing staff link; repair status is not a health score.
+const maintenanceSpec={assetId:"DEMO-ASSET-001",tag:"DEMO-001",staffId:"DEMO-EMP-001",site:"Demo Office A",category:"Laptop",inspection:"Fault inspection",completion:"Repair completion"};
+const maintenanceSteps=[
+ {title:"Record the reported fault",view:"assets",tag:"DEMO-001",action:"Find the studio laptop",task:"Alex Example reports intermittent keyboard failure on DEMO-001. Open its Journal and save a Device note titled Fault inspection. Record the fictional inspection findings and repair requirement.",why:"Device notes keep a hardware issue attached to the equipment, even when assignments change."},
+ {title:"Confirm repair intake",view:"assets",tag:"DEMO-001",action:"Open the device",task:"Edit DEMO-001 and set its status to In Repair. Keep Alex Example as the recorded assignee. Enter a fictional intake reason and confirm the repair requirement.",why:"Repair status identifies equipment needing attention without treating it as available stock or erasing its staff relationship."},
+ {title:"Document the repair result",view:"assets",tag:"DEMO-001",action:"Open the repair journal",task:"In Journal, save a Device note titled Repair completion. In this fictional case the keyboard was repaired and tested successfully. Record that outcome while the device is still In Repair.",why:"The journal retains the reported fault and the subsequent repair result as separate records."},
+ {title:"Return equipment to service",view:"assets",tag:"DEMO-001",action:"Review the device",task:"Edit the device, change In Repair to Checked Out and keep Alex Example assigned. Enter a fictional return reason and confirm the handover to the existing assignee.",why:"Returning a device to service is an explicit operational change, not an automatic consequence of writing a note."}
+];
+function maintenanceIdentity(a){
+ const spec=maintenanceSpec,person=state.staff.find(p=>p.id===spec.staffId);
+ return Boolean(a&&a.staffId===spec.staffId&&a.site===spec.site&&a.category===spec.category&&person?.site===spec.site);
+}
+function maintenanceReadiness(){
+ const a=asset(maintenanceSpec.assetId);
+ return maintenanceIdentity(a)&&a.status==="Checked Out"&&!state.queue.some(q=>q.assetId===a.id&&q.status==="Pending");
+}
+function maintenanceProgress(g){
+ const spec=maintenanceSpec,a=asset(spec.assetId);
+ // Events are stored newest first; reverse a detached filtered array for chronology.
+ const fresh=state.events.filter(e=>e.assetId===spec.assetId&&!g.eventIds.has(e.id)).reverse();
+ const contextMatches=(c,status)=>c?.staffId===spec.staffId&&c.site===spec.site&&c.category===spec.category&&c.status===status;
+ const scopedNote=(e,title,status)=>e.type==="Note"&&e.scope==="Device"&&guideTextMatch(e.session,title)&&contextMatches(e.context,status);
+ const relevant=fresh.map((e,i)=>({e,i})).filter(({e})=>e.type==="Change"&&e.changes.some(c=>["staffId","site","status","category"].includes(c.field)));
+ const first=relevant[0],second=relevant[1];
+ const inspectionIndex=fresh.findIndex(e=>scopedNote(e,spec.inspection,"Checked Out"));
+ const inspected=inspectionIndex>=0&&(!first||inspectionIndex<first.i);
+ const transition=(row,from,to,check)=>Boolean(row&&row.e.changes.length>=1&&row.e.changes.some(c=>c.field==="status"&&c.before===from&&c.after===to)&&!row.e.changes.some(c=>["staffId","site","category"].includes(c.field))&&row.e.confirmed?.includes(check)&&contextMatches(row.e.beforeContext,from)&&contextMatches(row.e.afterContext,to));
+ const intake=inspected&&transition(first,"Checked Out","In Repair","repair");
+ const completionIndex=intake?fresh.findIndex((e,i)=>i>first.i&&(!second||i<second.i)&&scopedNote(e,spec.completion,"In Repair")):-1;
+ const documented=intake&&completionIndex>=0;
+ const returned=documented&&transition(second,"In Repair","Checked Out","handover");
+ const expectedStatus=returned?"Checked Out":intake?"In Repair":"Checked Out";
+ const blocked=!maintenanceIdentity(a)||a.status!==expectedStatus||Boolean(first&&!intake)||Boolean(second&&!returned)||relevant.length>2||state.queue.some(q=>q.assetId===spec.assetId&&q.status==="Pending");
+ const complete=Boolean(returned&&!blocked);
+ const completed=[Boolean(inspected),Boolean(intake),Boolean(documented),complete];
+ return {blocked,complete,completed,step:!inspected?0:!intake?1:!documented?2:3,inspected,intake,documented,returned};
+}
 function guideReadiness(){
  const d=M.differences(state).find(x=>x.assetId==="DEMO-ASSET-004"),a=asset("DEMO-ASSET-004");
  const repair=asset("DEMO-ASSET-007"),rd=M.differences(state).find(x=>x.assetId==="DEMO-ASSET-007");
@@ -187,6 +224,7 @@ function guideReadiness(){
 function guideProgress(g=businessGuide){
  if(!g)return null;
  if(g.kind==="onboarding")return onboardingProgress(g);
+ if(g.kind==="maintenance")return maintenanceProgress(g);
  const d=M.differences(state).find(x=>x.assetId==="DEMO-ASSET-004"),a=asset("DEMO-ASSET-004"),repair=asset("DEMO-ASSET-007"),q=state.queue.find(x=>x.id===g.queueId);
  const keep=Boolean(d?.signature===g.signature&&d.decision?.choice==="Keep Reality"&&!g.decisionIds.has(d.decision.id)&&a?.site==="Demo Office A"&&!a.staffId&&a.status==="Available");
  const accepted=state.decisions.find(x=>x.assetId==="DEMO-ASSET-007"&&x.choice==="Accepted Reference"&&x.signature===g.queueSignature&&!g.decisionIds.has(x.id));
@@ -198,24 +236,29 @@ function guideProgress(g=businessGuide){
 function renderBusinessGuide(){
  const root=$("#business-guide");if(!root)return;
  root.hidden=!businessGuide;if(!businessGuide){root.innerHTML="";return;}
- const onboarding=businessGuide.kind==="onboarding",steps=onboarding?onboardingSteps:guideSteps;
+ const onboarding=businessGuide.kind==="onboarding",maintenance=businessGuide.kind==="maintenance",steps=maintenance?maintenanceSteps:onboarding?onboardingSteps:guideSteps;
  const p=guideProgress();
  if(onboarding){
   if(!p.documented||p.blocked)businessGuide.profileViewed=false;
   else if(!selected&&view==="staff"&&(site==="All sites"||site===onboardingSpec.site)&&matches(p.person.name,p.person.email,p.person.role,p.person.site))businessGuide.profileViewed=true;
- }else if(!p.keep||!p.applied)businessGuide.reportViewed=false;else if(view==="report"&&site==="All sites")businessGuide.reportViewed=true;
+ }else if(!maintenance){if(!p.keep||!p.applied)businessGuide.reportViewed=false;else if(view==="report"&&site==="All sites")businessGuide.reportViewed=true;}
  const progress=guideProgress(),step=steps[progress.step];
  const current=M.operationalReport(state,"All sites");
- const completed=onboarding?progress.completed:[progress.keep,progress.applied,progress.complete];
+ const completed=onboarding||maintenance?progress.completed:[progress.keep,progress.applied,progress.complete];
  const baseline=businessGuide.baseline;
- const stats=onboarding?[["People",businessGuide.staffIds.size,state.staff.length],["Assigned devices",baseline.counts.assigned,current.counts.assigned],["Available",baseline.counts.available,current.counts.available],["Inventory total",baseline.counts.total,current.counts.total]]:[["Available",baseline.counts.available,current.counts.available],["In repair",baseline.counts.inRepair,current.counts.inRepair],["Pending reviews",baseline.queue.pending,current.queue.pending],["Differences",baseline.comparison?.discrepancies??"Unknown",current.comparison?.discrepancies??"Unknown"]];
- root.innerHTML='<div class="guide-head"><div><span class="guide-kicker">GUIDED BUSINESS CASE · '+(onboarding?"EMPLOYEE ONBOARDING":"INVENTORY CONTROL")+'</span><h2 id="guide-title" tabindex="-1">'+(progress.complete?"Your workday summary":h(step.title))+'</h2></div>'+button("Exit guide","guide-exit","","secondary")+'</div>'+
- '<ol class="guide-steps'+(onboarding?" four-steps":"")+'">'+steps.map((x,i)=>'<li class="'+(completed[i]?"is-done":i===progress.step?"is-current":"")+'"'+(!progress.complete&&i===progress.step?' aria-current="step"':"")+'><span>'+ (completed[i]?"✓":String(i+1))+'</span><strong>'+h(x.title)+'</strong><small>'+ (completed[i]?"Done":i===progress.step?"Current":"Upcoming")+'</small></li>').join("")+'</ol>'+
- (progress.blocked?'<div class="callout">The case records changed outside the expected path. Exit the guide and reload fictional sample data using Demo controls if you want a fresh case. Your current changes are not reset automatically.</div>':progress.complete?'<p>'+ (onboarding?"The new employee, confirmed assignment and handover note are recorded. You opened the linked employee profile.":"Both documented decisions are complete and you opened the all-site report.")+' Here is the actual change in this session.</p><div class="guide-summary">'+stats.map(([label,before,after])=>'<div><small>'+h(label)+'</small><strong>'+h(before)+' <span aria-hidden="true">→</span> '+h(after)+'</strong></div>').join("")+'</div><p class="subtle">Other changes you made during the guide are also included. '+(onboarding?"Inventory totals reflect actual devices; a handover does not create a new device.":"Retaining reality does not eliminate a discrepancy.")+' No cost or time savings are inferred.</p>'+button("Return to workspace","guide-exit","","primary"):'<p>'+h(step.task)+'</p><div class="guide-actions">'+button(step.action,"guide-open","","primary")+'<details><summary>Why this matters</summary><p>'+h(step.why)+'</p></details></div>')+
+ const stats=maintenance?[["Device status","Checked Out",asset(maintenanceSpec.assetId)?.status||"Unknown"],["Recorded assignee",staffName(maintenanceSpec.staffId),staffName(asset(maintenanceSpec.assetId)?.staffId)],["Repair devices",baseline.counts.inRepair,current.counts.inRepair],["New device records",0,state.events.filter(e=>e.assetId===maintenanceSpec.assetId&&!businessGuide.eventIds.has(e.id)).length]]:onboarding?[["People",businessGuide.staffIds.size,state.staff.length],["Assigned devices",baseline.counts.assigned,current.counts.assigned],["Available",baseline.counts.available,current.counts.available],["Inventory total",baseline.counts.total,current.counts.total]]:[["Available",baseline.counts.available,current.counts.available],["In repair",baseline.counts.inRepair,current.counts.inRepair],["Pending reviews",baseline.queue.pending,current.queue.pending],["Differences",baseline.comparison?.discrepancies??"Unknown",current.comparison?.discrepancies??"Unknown"]];
+ root.innerHTML='<div class="guide-head"><div><span class="guide-kicker">GUIDED BUSINESS CASE · '+(maintenance?"MAINTENANCE & REPAIR":onboarding?"EMPLOYEE ONBOARDING":"INVENTORY CONTROL")+'</span><h2 id="guide-title" tabindex="-1">'+(progress.complete?"Your workday summary":h(step.title))+'</h2></div>'+button("Exit guide","guide-exit","","secondary")+'</div>'+
+ '<ol class="guide-steps'+(steps.length===4?" four-steps":"")+'">'+steps.map((x,i)=>'<li class="'+(completed[i]?"is-done":i===progress.step?"is-current":"")+'"'+(!progress.complete&&i===progress.step?' aria-current="step"':"")+'><span>'+ (completed[i]?"✓":String(i+1))+'</span><strong>'+h(x.title)+'</strong><small>'+ (completed[i]?"Done":i===progress.step?"Current":"Upcoming")+'</small></li>').join("")+'</ol>'+
+ (progress.blocked?'<div class="callout">The case records changed outside the expected path. Exit the guide and reload fictional sample data using Demo controls if you want a fresh case. Your current changes are not reset automatically.</div>':progress.complete?'<p>'+ (maintenance?"The fault, repair intake, repair result and return handover are recorded. The device is back in service with its existing assignee.":onboarding?"The new employee, confirmed assignment and handover note are recorded. You opened the linked employee profile.":"Both documented decisions are complete and you opened the all-site report.")+' Here is the actual change in this session.</p><div class="guide-summary">'+stats.map(([label,before,after])=>'<div><small>'+h(label)+'</small><strong>'+h(before)+' <span aria-hidden="true">→</span> '+h(after)+'</strong></div>').join("")+'</div><p class="subtle">Other changes you made during the guide are also included. '+(maintenance?"The repair case documents fictional operational checks, not a measured health score or real hardware repair.":onboarding?"Inventory totals reflect actual devices; a handover does not create a new device.":"Retaining reality does not eliminate a discrepancy.")+' No cost or time savings are inferred.</p>'+button("Return to workspace","guide-exit","","primary"):'<p>'+h(step.task)+'</p><div class="guide-actions">'+button(step.action,"guide-open","","primary")+'<details><summary>Why this matters</summary><p>'+h(step.why)+'</p></details></div>')+
  '<p class="guide-foot">Fictional training scenario · No external system updates · Progress comes from recorded actions.</p>';
 }
 function startBusinessGuide(kind="inventory"){
  if(businessGuide){openBusinessStep();return;}
+ if(kind==="maintenance"){
+  if(!maintenanceReadiness()){error="Maintenance needs DEMO-001 checked out to its original assignee in Office A, with no pending correction. Reload fictional sample data if you want a fresh case.";$("#notice").textContent=error;$("#notice").scrollIntoView({block:"nearest"});return;}
+  businessGuide={kind:"maintenance",eventIds:new Set(state.events.map(x=>x.id)),baseline:M.operationalReport(state,"All sites")};
+  openBusinessStep();return;
+ }
  if(kind==="onboarding"){
   if(!onboardingReadiness()){error="Onboarding needs an available DEMO-020 in Office A and no existing Sam Demo profile. Reload fictional sample data using Demo controls if you want a fresh case.";$("#notice").textContent=error;$("#notice").scrollIntoView({block:"nearest"});return;}
   businessGuide={kind:"onboarding",staffIds:new Set(state.staff.map(x=>x.id)),eventIds:new Set(state.events.map(x=>x.id)),baseline:M.operationalReport(state,"All sites"),profileViewed:false};
@@ -228,9 +271,9 @@ function startBusinessGuide(kind="inventory"){
 }
 function openBusinessStep(){
  const p=guideProgress();if(!p)return;if(p.blocked||p.complete){$("#guide-title")?.focus({preventScroll:true});$("#business-guide")?.scrollIntoView({block:"nearest"});return;}
- const onboarding=businessGuide.kind==="onboarding";
- const step=(onboarding?onboardingSteps:guideSteps)[p.step];
- view=step.view;site=onboarding?onboardingSpec.site:"All sites";
+ const onboarding=businessGuide.kind==="onboarding",maintenance=businessGuide.kind==="maintenance";
+ const step=(maintenance?maintenanceSteps:onboarding?onboardingSteps:guideSteps)[p.step];
+ view=step.view;site=maintenance?maintenanceSpec.site:onboarding?onboardingSpec.site:"All sites";
  query=onboarding&&p.step===3?p.person.email:step.tag||"";
  selected=null;queueFilter="All";reconcileKind="All";assetStatus="All";assetCategory="All";render();
  if(view==="reconcile"){const card=$('#workspace .comparison-record[data-asset-id="DEMO-ASSET-004"]');if(card)card.open=true;}
@@ -268,7 +311,7 @@ function overviewView(){
  const artwork='<div class="home-art" aria-hidden="true"><svg viewBox="0 0 240 180" fill="none"><circle cx="123" cy="90" r="76" fill="#d8e7d4"/><rect x="30" y="30" width="158" height="105" rx="14" fill="#fff" stroke="#91ad93" stroke-width="2"/><rect x="42" y="43" width="134" height="76" rx="7" fill="#edf4eb"/><rect x="55" y="57" width="45" height="48" rx="6" fill="#c0d6bb"/><rect x="110" y="57" width="53" height="11" rx="5" fill="#9fbfa1"/><rect x="110" y="76" width="40" height="7" rx="3" fill="#c6d9c3"/><rect x="110" y="90" width="49" height="7" rx="3" fill="#c6d9c3"/><path d="M109 135v17m-28 0h56" stroke="#73967a" stroke-width="4" stroke-linecap="round"/><rect x="159" y="99" width="56" height="67" rx="11" fill="#fff" stroke="#91ad93" stroke-width="2"/><circle cx="187" cy="127" r="13" fill="#d7e7d3"/><path d="m181 127 4 4 8-9" stroke="#537e5d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="173" y="148" width="28" height="5" rx="2.5" fill="#b4cdb1"/></svg></div>';
  return '<section class="home-hero"><div class="home-hero-copy"><div class="home-kicker">INTERACTIVE BUSINESS CASE</div><h1>IT operations, in practice.</h1><p>Manage equipment across a fictional creative company. Follow a realistic IT business case, or explore the workspace independently.</p><div class="actions">'+button(businessGuide?"Resume guided case":"Start guided case",businessGuide?"guide-open":"guide-start","","primary")+'<button type="button" class="btn secondary" data-view="assets">Explore workspace →</button></div></div>'+artwork+'</section>'+
  '<section class="case-intro"><div><span class="guide-kicker">THE BUSINESS CHALLENGE</span><h2>Manage equipment throughout its working life</h2><p>Keep inventory accurate, equip new colleagues and record operational decisions. Work through actual records, not a simulated tour.</p></div><div class="case-intro-counts"><div><strong>'+state.staff.length+'</strong><small>Fictional people</small></div><div><strong>'+state.assets.length+'</strong><small>Devices</small></div><div><strong>'+new Set([...state.assets,...state.staff].map(x=>x.site)).size+'</strong><small>Represented offices</small></div></div></section>'+
- '<section class="business-cases"><div class="case-heading"><div><span class="guide-kicker">CHOOSE A BUSINESS CASE</span><h2>Experience everyday IT operations</h2><p>Each case uses the actual workspace, with progress based on recorded actions.</p></div></div><div class="case-grid"><article class="case-card"><span class="component-icon">'+uiIcon("compare")+'</span><div><small>CASE 01 · INVENTORY CONTROL</small><h3>Resolve inventory discrepancies</h3><p>Compare physical custody, verify a repair return and inspect the report.</p></div>'+button(businessGuide?"Resume active case":"Start inventory case",businessGuide?"guide-open":"guide-inventory","","secondary")+'</article><article class="case-card"><span class="component-icon">'+icon("people")+'</span><div><small>CASE 02 · ONBOARDING</small><h3>Equip a new employee</h3><p>Register a designer, allocate an existing device and document the handover.</p></div>'+ (businessGuide?'<p class="subtle">Exit the active case before starting another.</p>':button("Start onboarding","guide-onboarding","","secondary"))+'</article></div></section>'+
+ '<section class="business-cases"><div class="case-heading"><div><span class="guide-kicker">CHOOSE A BUSINESS CASE</span><h2>Experience everyday IT operations</h2><p>Each case uses the actual workspace, with progress based on recorded actions.</p></div></div><div class="case-grid"><article class="case-card"><span class="component-icon">'+uiIcon("compare")+'</span><div><small>CASE 01 · INVENTORY CONTROL</small><h3>Resolve inventory discrepancies</h3><p>Compare physical custody, verify a repair return and inspect the report.</p></div>'+button(businessGuide?"Resume active case":"Start inventory case",businessGuide?"guide-open":"guide-inventory","","secondary")+'</article><article class="case-card"><span class="component-icon">'+icon("people")+'</span><div><small>CASE 02 · ONBOARDING</small><h3>Equip a new employee</h3><p>Register a designer, allocate an existing device and document the handover.</p></div>'+ (businessGuide?'<p class="subtle">Exit the active case before starting another.</p>':button("Start onboarding","guide-onboarding","","secondary"))+'</article><article class="case-card"><span class="component-icon">'+icon("repair")+'</span><div><small>CASE 03 · MAINTENANCE</small><h3>Handle a device fault</h3><p>Document an inspection, confirm repair intake and return equipment to service.</p></div>'+(businessGuide?'<p class="subtle">Exit the active case before starting another.</p>':button("Start maintenance","guide-maintenance","","secondary"))+'</article></div></section>'+
  '<div class="home-metrics">'+stat("device","Devices",c.total,"In this location")+stat("people","Assigned",c.assigned,"Linked to a person")+stat("ready","Available",c.available,"Ready to use")+stat("repair","In repair",c.inRepair,"Needs attention")+'</div>'+
  '<div class="home-grid"><section class="home-panel"><h2>Where things stand</h2><p>Device status · '+h(report.site)+'</p>'+chart+(c.total?'':'<p class="home-tip">No devices here yet. Add one to get started.</p>')+'<p class="home-tip">Assigned includes devices in repair that still have a holder.</p></section>'+
  '<section class="home-panel"><h2>What would you like to do?</h2><p>Explore the everyday workflows.</p><div class="home-links">'+link("people","staff","Find a person","See who is using each device")+link("compare","reconcile","Compare records","Review differences with the reference inventory")+link("history","activity","See recent activity","Follow notes and changes")+link("chart","fleet","Explore your fleet","See the mix of devices")+'</div></section></div>'+
@@ -456,6 +499,7 @@ document.addEventListener("click",e=>{
  switch(a){
  case "guide-start":case "guide-inventory":startBusinessGuide();return;
  case "guide-onboarding":startBusinessGuide("onboarding");return;
+ case "guide-maintenance":startBusinessGuide("maintenance");return;
  case "guide-open":openBusinessStep();return;
  case "guide-exit":businessGuide=null;if(view==="overview")render();else renderBusinessGuide();$("#workspace").focus({preventScroll:true});return;
  case "detail":if(selected===id&&$("#detail").open)return;detailOpener=rememberFocus();selected=id;journalFilter="All";detailTab="overview";break;
