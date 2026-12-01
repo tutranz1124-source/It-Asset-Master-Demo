@@ -182,7 +182,7 @@ async function main() {
           }
           const portfolio=page.locator(".portfolio-link");
           await visible(portfolio);
-          assert.equal(await portfolio.getAttribute("href"),"https://www.tutranz1124.com/");
+          assert.equal(await portfolio.getAttribute("href"),"https://tutranz1124-source.github.io/Tran-Minh-Tu-port/");
           assert.equal(await portfolio.getAttribute("target"),"_blank");
           await checkGeometry(page);
         });
