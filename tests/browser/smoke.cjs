@@ -484,6 +484,64 @@ async function main() {
           await contains(guide.locator(".workday-sequence"),"2 OF 4 CASES COMPLETED");
           await screenshot(page,key+"-resumed");
           await checkGeometry(page);
+          async function recordNote(title,body,scope){
+            await page.locator("#detail .detail-tabs "+sel("detail-tab","journal")).click();
+            const composer=page.locator(".note-compose");
+            if(!(await composer.evaluate(el=>el.open)))await composer.locator("summary").click();
+            await page.locator('#note-form [name="scope"]').selectOption(scope);
+            await page.locator('#note-form [name="session"]').fill(title);
+            await page.locator('#note-form [name="detail"]').fill(body);
+            await page.locator('#note-form button[type="submit"]').click();
+            await contains(page.locator("#detail-feedback"),"Note added");
+          }
+          async function verifyChange(status,reason,holder){
+            await page.locator("#detail .detail-tabs "+sel("detail-tab","edit")).click();
+            if(holder!==undefined)await page.locator('#edit-form [name="staffId"]').selectOption(holder);
+            await page.locator('#edit-form [name="status"]').selectOption(status);
+            await page.locator('#edit-form [name="reason"]').fill(reason);
+            const boxes=page.locator('#edit-form input[type="checkbox"][required]');
+            assert.ok(await boxes.count()>0,"Expected required operational checks");
+            for(const box of await boxes.all())await box.check();
+            await page.locator('#edit-form button[type="submit"]').click();
+            await contains(page.locator("#detail-feedback"),"Device details updated");
+          }
+          // Continue in the same browser context: maintenance and return.
+          await page.locator("#workspace "+sel("detail","DEMO-ASSET-001")).click();
+          await recordNote("Fault inspection","Fictional keyboard inspection recorded.","Device");
+          await contains(guide.locator("h2"),"Confirm repair intake");
+          await verifyChange("In Repair","Fictional repair intake verified.");
+          await contains(guide.locator("h2"),"Document the repair result");
+          await recordNote("Repair completion","Fictional repair and testing recorded.","Device");
+          await contains(guide.locator("h2"),"Return equipment to service");
+          await verifyChange("Checked Out","Fictional handover to original assignee verified.");
+          await closeDialog(page,"#detail");
+          await contains(guide.locator("h2"),"Your workday summary");
+          await guide.locator(sel("guide-next-case")).click();
+          await contains(guide.locator("h2"),"Record equipment recovery");
+          await page.locator("#workspace "+sel("detail","DEMO-ASSET-017")).click();
+          await recordNote("Equipment return","Fictional notebook and accessories recovered.","Assignment");
+          await recordNote("Return inspection","Fictional inspection confirms readiness.","Device");
+          await contains(guide.locator("h2"),"Verify and release equipment");
+          await verifyChange("Available","Fictional recovery and readiness confirmed.","");
+          await closeDialog(page,"#detail");
+          await guide.locator(sel("guide-open")).click();
+          await contains(guide.locator("h2"),"Your workday summary");
+          await guide.locator(sel("guide-next-case")).click();
+          assert.equal(await guide.isVisible(),false);
+          const review=page.locator(".workday-review");
+          await contains(review,"4 of 4");
+          await contains(review,"13 new records");
+          const downloadPromise=page.waitForEvent("download");
+          await review.locator(sel("export-workday")).click();
+          const download=await downloadPromise;
+          assert.equal(download.suggestedFilename(),"synthetic-workday-summary.json");
+          const data=JSON.parse(await fs.readFile(await download.path(),"utf8"));
+          assert.ok(data.cases.length===4&&data.cases.every(c=>c.completed&&c.currentMatches));
+          const expected={"People":13,"Devices":24,"Assigned devices":16,"Available devices":6,"In repair":1,"Pending reviews":0,"Reference differences":8};
+          for(const [label,after] of Object.entries(expected))assert.equal(data.counts.find(c=>c.label===label)?.after,after,label);
+          assert.equal(data.newActivity.length,13);
+          await screenshot(page,key+"-complete");
+          await checkGeometry(page);
           assert.deepEqual(errors,[]);
         });
       }finally{await context.close()}
