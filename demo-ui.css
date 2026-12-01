@@ -1434,3 +1434,37 @@ dialog[open]::backdrop{animation:backdrop-in var(--demo-motion) var(--demo-ease)
 .guide-steps.four-steps{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:1100px){.guide-steps.four-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.case-grid,.guide-steps.four-steps{grid-template-columns:minmax(0,1fr)}.case-card{padding:14px}.case-card>.btn{min-height:44px}}
+
+/* DP-14E — session-level management review. */
+.case-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.case-status{font-size:.76rem;font-weight:650;color:#36674d}
+.workday-review{margin-bottom:20px}
+.workday-review .panel-head{align-items:flex-start;gap:12px}
+.workday-review .panel-head>div{min-width:0}
+.workday-review .panel-head p{font-size:.83rem;margin:4px 0 0;color:var(--muted)}
+.workday-body{padding:0 18px 18px;min-width:0}
+.workday-progress{font-size:.86rem;margin:0 0 12px}
+.workday-progress span{font-size:.75rem;color:var(--muted)}
+.workday-cases{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.workday-case{min-width:0;border:1px solid var(--line);border-radius:10px;padding:11px;background:#fafafd}
+.workday-case strong{display:block;font-size:.83rem;overflow-wrap:anywhere}
+.workday-case small{font-size:.72rem;line-height:1.4;margin-top:4px}
+.workday-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:9px;margin:14px 0}
+.workday-metrics>div{background:#fff6f8;border:1px solid #f0dce3;border-radius:10px;padding:12px;min-width:0}
+.workday-metrics small{font-size:.72rem;overflow-wrap:anywhere}
+.workday-metrics strong{display:block;font-size:1.25rem;font-variant-numeric:tabular-nums;line-height:1.45;overflow-wrap:anywhere}
+.workday-metrics strong span{font-weight:400;color:var(--muted)}
+.workday-notes{border-top:1px solid var(--border-subtle);padding-top:12px}
+.workday-notes>strong{font-size:.9rem}
+.workday-notes>p{font-size:.8rem;margin:6px 0}
+.workday-notes details>summary{min-height:44px;align-content:center;cursor:pointer;font-weight:650;font-size:.84rem}
+.workday-notes .event-card{margin:8px 0}
+@media(max-width:1100px){.workday-cases{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){
+ .workday-body{padding:0 12px 14px}
+ .workday-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .workday-case,.workday-metrics>div{padding:9px}
+ .workday-metrics strong{font-size:1.12rem}
+ .workday-review .panel-head>.btn,.case-heading>.btn{min-height:44px}
+ .workday-progress span{display:block;margin-top:3px}
+}
