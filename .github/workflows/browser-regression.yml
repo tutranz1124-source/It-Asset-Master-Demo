@@ -11,6 +11,16 @@ on:
       - demo-motion-dp03.js
       - 'tests/browser/**'
       - '.github/workflows/browser-regression.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - index.html
+      - app.js
+      - model.js
+      - demo-ui.css
+      - demo-motion-dp03.js
+      - 'tests/browser/**'
+      - '.github/workflows/browser-regression.yml'
   workflow_dispatch:
 
 permissions:
