@@ -25,6 +25,24 @@ const contains = async (locator, expected) => {
   await visible(locator);
   assert.ok((await locator.innerText()).includes(expected), "Expected visible text: " + expected);
 };
+// Verify the exact device, not another record with the same status or holder.
+async function checkInventoryCustody(page, id, holder, status) {
+  const panel = page.locator("#workspace .inventory-panel");
+  await visible(panel.locator(".inventory-table"));
+  assert.equal(await panel.locator(sel("inventory-layout","list")).getAttribute("aria-pressed"),"true");
+  for (const layout of ["list","cards"]) {
+    await panel.locator(sel("inventory-layout",layout)).click();
+    assert.equal(await panel.locator(sel("inventory-layout",layout)).getAttribute("aria-pressed"),"true");
+    const target = panel.locator(layout==="list"?".inventory-table tbody tr":".asset-card").filter({has:page.locator(sel("detail",id))});
+    await visible(target);
+    assert.equal(await target.count(),1,"Expected exactly one matching device");
+    await contains(target,holder);
+    assert.equal(await target.locator(".pill").innerText(),status);
+    await checkGeometry(page);
+  }
+  await panel.locator(sel("inventory-layout","list")).click();
+  await visible(panel.locator(".inventory-table"));
+}
 async function navigate(page, view) {
   const button = page.locator('#workspace-navigation [data-view="' + view + '"]');
   if (!(await button.isVisible())) await page.locator("#compact-nav-toggle").click();
@@ -376,8 +394,7 @@ async function main() {
           await closeDialog(page,"#detail");
           await contains(guide.locator("h2"),"Your workday summary");
           assert.equal(await guide.locator(".is-done").count(),4);
-          await contains(page.locator(".asset-grid"),"Alex Example");
-          await contains(page.locator(".asset-grid"),"Checked Out");
+          await checkInventoryCustody(page,"DEMO-ASSET-001","Alex Example","Checked Out");
           await screenshot(page,key+"-complete");
           await checkGeometry(page);
           assert.deepEqual(errors,[]);
@@ -424,8 +441,7 @@ async function main() {
           await contains(page.locator(".journal-timeline"),"Fictional notebook and accessories recovered.");
           await contains(page.locator(".journal-timeline"),"Fictional inspection confirms readiness.");
           await closeDialog(page,"#detail");
-          await contains(page.locator(".asset-grid"),"Available");
-          await contains(page.locator(".asset-grid"),"Unassigned");
+          await checkInventoryCustody(page,"DEMO-ASSET-017","Unassigned","Available");
           await guide.locator(sel("guide-open")).click();
           await contains(guide.locator("h2"),"Your workday summary");
           assert.equal(await guide.locator(".is-done").count(),4);
