@@ -2,7 +2,7 @@ name: Web Demo Browser Regression
 
 on:
   push:
-    branches: [main, 'demo/app-parity-01']
+    branches: [main, 'demo/app-parity-01', 'demo/v33-native-layout']
     paths:
       - index.html
       - app.js
