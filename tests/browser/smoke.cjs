@@ -124,6 +124,9 @@ async function openPage(browser, width, height, reducedMotion = "reduce") {
   });
   await page.goto(baseURL, {waitUntil:"load"});
   await visible(page.locator("#workspace h1"));
+  assert.equal(await page.locator("#workspace").getAttribute("data-page"),"assets");
+  assert.equal(await page.locator('#workspace-navigation [data-view]').first().getAttribute("data-view"),"assets");
+  assert.equal(await page.locator('#workspace-navigation [data-view="assets"]').getAttribute("aria-current"),"page");
   return {context,page,errors};
 }
 async function closeDialog(page, id) {
