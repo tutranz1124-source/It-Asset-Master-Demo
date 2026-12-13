@@ -2,11 +2,12 @@ name: Web Demo Browser Regression
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'demo/app-parity-01']
     paths:
       - index.html
       - app.js
       - model.js
+      - demo-export.js
       - demo-ui.css
       - demo-motion-dp03.js
       - 'tests/browser/**'
@@ -32,7 +33,7 @@ jobs:
         with:
           node-version: '22'
       - name: Run dependency-free business flow regression
-        run: node tests/browser/business-flow.cjs
+        run: node tests/browser/business-flow.cjs && node tests/browser/app-parity.cjs
       - name: Install test-only browser tooling
         run: |
           npm install --prefix tests/browser --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
@@ -41,6 +42,8 @@ jobs:
         run: |
           node --check app.js
           node --check model.js
+          node --check demo-export.js
+          node --check tests/browser/app-parity.cjs
           node --check demo-motion-dp03.js
           node --check tests/browser/smoke.cjs
       - name: Start local demo and run browser checks

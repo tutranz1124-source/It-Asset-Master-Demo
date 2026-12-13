@@ -15,7 +15,7 @@ const sizes = [
   [360, 800], [390, 844], [768, 1024], [900, 850], [901, 850],
   [1024, 768], [1440, 900], [1920, 1080], [844, 390]
 ];
-const views = ["overview","assets","staff","reconcile","queue","activity","fleet","report"];
+const views = ["overview","assets","staff","reconcile","queue","activity","fleet","report","inventory","capex","settings","recycle","alerts"];
 const results = [];
 const sel = (action, id) => '[data-action="' + action + '"]' + (id === undefined ? "" : '[data-id="' + id + '"]');
 const visible = async (locator) => {
@@ -103,6 +103,7 @@ async function closeDialog(page, id) {
 }
 async function device(page) {
   await navigate(page,"assets");
+  await page.locator(sel("inventory-layout","cards")).click();
   const opener = page.locator('.asset-card ' + sel("detail","DEMO-ASSET-001"));
   await opener.click();
   await visible(page.locator("#detail[open]"));
@@ -173,8 +174,8 @@ async function main() {
             await desktop.click();
             assert.equal(await desktop.getAttribute("aria-expanded"),"false");
             assert.equal(await page.locator("#workspace-navigation").isVisible(),false);
-            assert.ok(await page.locator("main").evaluate(el=>el.getBoundingClientRect().width)>before+100);
-            await contains(page.locator("#workspace h1"),"Devices");
+            assert.ok(Math.abs(await page.locator("main").evaluate(el=>el.getBoundingClientRect().width)-before)<2,"Top navigation must not change content width");
+            await contains(page.locator("#workspace h1"),"Asset Master");
             await checkGeometry(page);
             await desktop.click();
             assert.equal(await desktop.getAttribute("aria-expanded"),"true");
@@ -188,6 +189,60 @@ async function main() {
         });
         await runCase(key+"-runtime",page,async()=>assert.deepEqual(errors,[]));
       } finally { await context.close(); }
+    }
+    for (const [w,h] of [[390,844],[1440,900]]) {
+      const {context,page,errors}=await openPage(browser,w,h);
+      const key="app-parity-"+w;
+      const submit=async()=>{await page.locator('#parity-form button[type="submit"]').click();await page.locator("#create-dialog").waitFor({state:"hidden"});};
+      const reason=async()=>page.locator('#parity-form [name="reason"]').fill("Synthetic verified demo operation");
+      try {
+        await runCase(key+"-inspection-plan",page,async()=>{
+          await navigate(page,"assets");
+          await page.locator(sel("inventory-layout","list")).click();
+          await page.locator('.inventory-table '+sel("detail","DEMO-ASSET-001")).first().click();
+          await page.locator('#detail '+sel("parity-inspection","DEMO-ASSET-001")).click();
+          await page.locator('#parity-form [name="evidence"]').fill("Fictional inspection passed");
+          await submit();
+          await page.locator('#detail '+sel("parity-plan","DEMO-ASSET-001")).click();
+          await page.locator('#parity-form [name="start"]').fill("2023-01-01");
+          await page.locator('#parity-form [name="end"]').fill("2029-01-01");
+          await reason();await page.locator('#parity-form [name="confirmed"]').check();await submit();
+          await contains(page.locator('#detail [data-detail-panel="overview"]'),"2029-01-01");
+          await page.locator('#detail .detail-tabs '+sel("detail-tab","journal")).click();
+          await page.locator('#detail '+sel("parity-upgrade","DEMO-ASSET-001")).click();
+          await page.locator('#parity-form [name="previous"]').fill("16 GB");
+          await page.locator('#parity-form [name="next"]').fill("32 GB");
+          await reason();await page.locator('#parity-form [name="confirmed"]').check();await submit();
+          await contains(page.locator('#detail [data-detail-panel="journal"]'),"32 GB");
+          await closeDialog(page,"#detail");
+        });
+        await runCase(key+"-capex-and-export",page,async()=>{
+          await navigate(page,"capex");
+          await page.locator('#workspace '+sel("parity-finance","DEMO-ASSET-001")).click();
+          await page.locator('#parity-form [name="cost"]').fill("1000");
+          await page.locator('#parity-form [name="recordedNBV"]').fill("50");
+          await page.locator('#parity-form [name="purchased"]').fill("2010-01-01");await reason();await submit();
+          await contains(page.locator("#workspace"),"USD 50");
+          for(const fmt of ["csv","xlsx"]){
+            const promise=page.waitForEvent("download");
+            await page.locator('#workspace '+sel("parity-export","capex-"+fmt)).click();
+            const d=await promise;assert.equal(d.suggestedFilename(),"synthetic-capex."+fmt);
+          }
+        });
+        await runCase(key+"-archive-restore",page,async()=>{
+          await navigate(page,"assets");
+          await page.locator(sel("inventory-layout","list")).click();
+          await page.locator('.inventory-table '+sel("detail","DEMO-ASSET-024")).first().click();
+          await page.locator('#detail .detail-tabs '+sel("detail-tab","edit")).click();
+          await page.locator('#detail '+sel("parity-archive","DEMO-ASSET-024")).click();
+          await reason();await page.locator('#parity-form [name="confirmed"]').check();await submit();
+          await navigate(page,"recycle");await contains(page.locator("#workspace"),"DEMO-024");
+          await page.locator('#workspace '+sel("parity-restore","DEMO-ASSET-024")).click();
+          await reason();await page.locator('#parity-form [name="confirmed"]').check();await submit();
+          await contains(page.locator("#workspace"),"Recycle bin is empty");
+        });
+        await runCase(key+"-runtime",page,async()=>assert.deepEqual(errors,[]));
+      }finally{await context.close();}
     }
     // DP-14A: verify that the guide responds to actual model actions, not navigation alone.
     for (const [w,h] of [[390,844],[1440,900]]) {
@@ -622,7 +677,7 @@ async function main() {
           if(await reason.count()) await reason.fill("DP13 fictional setup.");
           await page.locator('#create-form button[type="submit"]').click();
           await page.locator("#create-dialog").waitFor({state:"hidden"});
-          await contains(page.locator(".asset-grid"),"DP13 fictional device");
+          await contains(page.locator("#workspace"),"DP13 fictional device");
           await screenshot(page,key+"-created-device");
         });
         await runCase(key+"-runtime",page,async()=>assert.deepEqual(errors,[]));

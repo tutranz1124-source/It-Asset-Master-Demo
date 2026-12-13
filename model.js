@@ -25,7 +25,7 @@ const DemoModel = (() => {
     return record;
   }
   function create(sample = true) {
-    const state = {assets:[],staff:[],reference:[],events:[],queue:[],decisions:[],referenceAt:null};
+    const state = {assets:[],staff:[],reference:[],events:[],queue:[],decisions:[],referenceAt:null,recycle:[],hardware:[],plans:[],upgrades:[],finance:{},policy:defaultPolicy(),acknowledgements:[]};
     if (!sample) return state;
     state.staff = [
       {
@@ -380,7 +380,10 @@ const DemoModel = (() => {
       }
     ];
     // Revision is local metadata; the directory authority marker represents a confirmed link.
-    state.assets.forEach(a=>{a.revision=1;a.directoryOwned=false;});
+    state.assets.forEach((a,i)=>{a.revision=1;a.directoryOwned=false;if(i%5!==0)state.finance[a.id]={cost:i%7===0?0:400+(i%8)*180,purchased:"202"+(2+i%4)+"-04-15",recordedNBV:i%6===0?125:null};});
+    state.staff.forEach((s,i)=>{s.active=true;s.seniority=["Junior","Intermediate","Senior","Intern"][i%4];});
+    state.hardware.push(freezeDeep({id:id("inspection"),assetId:state.assets[0].id,condition:"Good",date:stamp().slice(0,10),evidence:"Fictional visual inspection",at:stamp()}));
+    state.hardware.push(freezeDeep({id:id("inspection"),assetId:state.assets[6].id,condition:"Degraded",date:stamp().slice(0,10),evidence:"Fictional repair inspection",at:stamp()}));
     state.assets.find(a=>a.tag==="DEMO-012").directoryOwned=true;
     state.referenceAt=stamp();
     state.reference=copy(state.assets);
@@ -416,7 +419,7 @@ const DemoModel = (() => {
     if(!categories.includes(n.category)||!statuses.includes(n.status))throw new Error("Invalid category or status.");
     if(!["Demo Office A","Demo Office B"].includes(n.site))throw new Error("Choose a demo site.");
     const staff=state.staff.find(s=>s.id===n.staffId);
-    if(n.staffId&&!staff)throw new Error("Choose a known demo staff profile.");
+    if(n.staffId&&(!staff||staff.active===false))throw new Error("Choose an active demo staff profile.");
     if(n.staffId&&staff.site!==n.site)throw new Error("Asset and staff must belong to the same demo site.");
     if(n.status==="Checked Out"&&!n.staffId)throw new Error("Checked Out requires an assigned staff member.");
     if(n.status==="Available"&&n.staffId)throw new Error("Available devices must be unassigned.");
@@ -435,13 +438,13 @@ const DemoModel = (() => {
     if(!name||name.length>80||!role||role.length>80)throw new Error("Enter a fictional name and role (1–80 characters).");
     if(!["Demo Office A","Demo Office B"].includes(site))throw new Error("Choose a demo site.");
     const n=nextDemoNumber(state.staff,"DEMO-EMP-","id");
-    const s={id:"DEMO-EMP-"+n,name,email:"demo-"+n+"@example.invalid",role,site};
+    const s={id:"DEMO-EMP-"+n,name,email:"demo-"+n+"@example.invalid",role,site,active:true,seniority:"Intermediate"};
     state.staff.push(s);
     event(state,null,"Staff","New fictional staff profile registered",[],"",{context:{id:s.id,name:s.name,site:s.site,staffEmail:s.email,staffRole:s.role},source:"Staff Directory"});
     return s;
   }
   function addAsset(state,input) {
-    const n=nextDemoNumber(state.assets,"DEMO-ASSET-","id");
+    const n=nextDemoNumber([...state.assets,...state.recycle.map(x=>x.asset)],"DEMO-ASSET-","id");
     const initial={id:"DEMO-ASSET-"+n,tag:"DEMO-"+n,name:"",category:"Laptop",site:"Demo Office A",staffId:"",status:"Available",ram:"",storage:"",revision:1,directoryOwned:false};
     const a=normalize(state,initial,input);
     const evidence=operationEvidence(initial,a,input,true);
@@ -589,7 +592,104 @@ const DemoModel = (() => {
     const events=state.events.filter(e=>[e.context,e.beforeContext,e.afterContext,e.recordedContext,e.comparison?.local,e.comparison?.reference].some(inSite));
     const counts={total:assets.length,available:countStatus("Available"),checkedOut:countStatus("Checked Out"),inRepair:countStatus("In Repair"),retired:countStatus("Retired"),assigned:assets.filter(a=>a.staffId).length,repairWithAssignee:assets.filter(a=>a.status==="In Repair"&&a.staffId).length};
     const comparison=state.referenceAt?{referenceAt:state.referenceAt,discrepancies:ds.length,different:ds.filter(d=>d.kind==="Different").length,realityOnly:ds.filter(d=>d.kind==="Reality only").length,referenceOnly:ds.filter(d=>d.kind==="Reference only").length,awaitingOfficial:ds.filter(d=>d.decision?.choice==="Await Official Update").length,investigate:ds.filter(d=>d.decision?.choice==="Investigate").length,keepReality:ds.filter(d=>d.decision?.choice==="Keep Reality").length,unreviewed:ds.filter(d=>!d.decision&&!d.pending).length,authorityConflicts:ds.filter(d=>d.authorityConflict).length,records}:null;
-    return freezeDeep(copy({demo:true,generatedAt:stamp(),site,scope:"Current inventory by actual site; comparisons and historical activity include either involved site. No historical reconstruction.",counts,comparison,queue:{pending:queue.length,stale:queue.filter(q=>q.stale).length,items:queue},health:{measured:null,confirmedServicePlans:null,reason:"Health and approved service-life evidence are not implemented in this web demo."},categories:categories.map(category=>({category,count:assets.filter(a=>a.category===category).length})),assets:assets.map(a=>context(state,a)),activity:{total:events.length,shown:Math.min(events.length,10),recent:events.slice(0,10)}}));
+    return freezeDeep(copy({demo:true,generatedAt:stamp(),site,scope:"Current inventory by actual site; comparisons and historical activity include either involved site. No historical reconstruction.",counts,comparison,queue:{pending:queue.length,stale:queue.filter(q=>q.stale).length,items:queue},health:{measured:null,manualAssessments:assets.filter(a=>condition(state,a).status!=="Unknown").length,confirmedServicePlans:assets.filter(a=>latest(state.plans,a.id)).length,reason:"Fictional manual evidence; no diagnostic measurements."},categories:categories.map(category=>({category,count:assets.filter(a=>a.category===category).length})),assets:assets.map(a=>context(state,a)),activity:{total:events.length,shown:Math.min(events.length,10),recent:events.slice(0,10)}}));
   }
-  return {create,addStaff,addAsset,edit,note,correctNote,differences,operationalReport,review,stage,decide,requiredChecks,statuses,categories,fields};
+
+  const seniorities=["Intern","Junior","Intermediate","Senior"];
+  const roles=["Art Director","Designer","Retoucher","3D Designer","UGC","QA / Traffic","Admin","Intern"];
+  const computer=a=>["Laptop","PC","Mac Computer"].includes(a.category);
+  const defaultPolicy=()=>({reviewDays:180,roles:Object.fromEntries(roles.map(r=>[r,Object.fromEntries(seniorities.map((s,j)=>[s,{ram:(r==="3D Designer"||r==="Art Director"?16:8)*(j>=2?2:1),storage:j>=2?512:256}]))])),lifecycle:Object.fromEntries(categories.map(c=>[c,{bookYears:c==="Audio Equipment"?2:3,lifeYears:c==="PC"||c==="Mac Computer"?5:3}]))});
+  const latest=(xs,assetId)=>xs.find(x=>x.assetId===assetId)||null;
+  const today=()=>stamp().slice(0,10);
+  function date(v){if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(v)||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v)throw Error("Enter a valid calendar date.");return v;}
+  const days=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/86400000);
+  function number(v,min,max,label){if(v==null||String(v).trim()==="")throw Error(label+" is required.");const n=Number(v);if(!Number.isFinite(n)||n<min||n>max)throw Error(label+" is outside its allowed range.");return n;}
+  const optional=(v,min,max,label)=>v==null||String(v).trim()===""?null:number(v,min,max,label);
+  function textValue(v,max,label){const t=String(v??"").trim();if(!t||t.length>max)throw Error("Enter "+label+" (1–"+max+" characters).");return t;}
+  const gigabytes=v=>{const m=/^(\d+(?:\.\d+)?)\s*(GB|TB)$/i.exec(String(v??"").trim());return m?Number(m[1])*(m[2].toUpperCase()==="TB"?1024:1):null;};
+  function recordInspection(state,assetId,input){
+    get(state,assetId);const d=date(input.date);
+    if(d>today()||!["Good","Fair","Degraded","Critical"].includes(input.condition))throw Error("Choose a valid inspection result and non-future date.");
+    const evidence=textValue(input.evidence,500,"inspection evidence"),rec=freezeDeep({id:id("inspection"),assetId,condition:input.condition,date:d,evidence,at:stamp()});
+    state.hardware.unshift(rec);event(state,assetId,"Change","Manual physical inspection: "+rec.condition,[],"",{source:"Hardware Planning",operation:"Inspection",inspectionId:rec.id});return rec;
+  }
+  function condition(state,a,on=today()){
+    const rows=state.hardware.filter(x=>x.assetId===a.id&&x.date<=on).sort((x,y)=>y.date.localeCompare(x.date)),r=rows[0];if(!r)return {status:"Unknown",record:null,fresh:false,conflict:false};
+    const conflict=rows.some(x=>x.date===r.date&&x.condition!==r.condition),fresh=days(r.date,on)<=state.policy.reviewDays;
+    return {status:conflict||!fresh?"Unknown":r.condition,record:r,fresh,conflict};
+  }
+  function savePlan(state,assetId,input){
+    get(state,assetId);const start=date(input.start),end=date(input.end),reason=rationale(input.reason);
+    if(input.confirmed!==true||end<=start||start>today())throw Error("Confirm a valid service start and later replacement date.");
+    const rec=freezeDeep({id:id("plan"),assetId,start,end,reason,at:stamp()});state.plans.unshift(rec);
+    event(state,assetId,"Change","Confirmed service-life plan",[],"",{source:"Hardware Planning",operation:"Service plan",planId:rec.id});return rec;
+  }
+  function saveSpecs(state,assetId,input){
+    const a=get(state,assetId);if(!computer(a))throw Error("Computer specifications are not applicable.");
+    const ram=optional(input.ram,1,4096,"RAM GB"),storage=optional(input.storage,1,1000000,"Storage GB"),patch={ram:ram===null?"":ram+" GB",storage:storage===null?"":storage+" GB"};
+    const changes=Object.keys(patch).filter(k=>patch[k]!==a[k]).map(k=>({field:k,before:a[k],after:patch[k]}));if(!changes.length)return false;
+    const reason=rationale(input.reason);Object.assign(a,patch,{revision:(a.revision||1)+1});event(state,assetId,"Change",reason,changes,"",{source:"Asset Inspector",operation:"Confirmed specifications"});return true;
+  }
+  function addUpgrade(state,assetId,input){
+    const a=get(state,assetId);if(!computer(a))throw Error("Computer upgrade recording is not applicable.");
+    const component=String(input.component),d=date(input.date);
+    if(!["RAM","Storage","CPU","GPU","Other"].includes(component)||d>today())throw Error("Choose a valid component and date.");
+    const previous=textValue(input.previous,100,"previous specification"),next=textValue(input.next,100,"new specification"),reason=rationale(input.reason);
+    if(previous===next||input.confirmed!==true)throw Error("Confirm an actual component change.");
+    const rec=freezeDeep({id:id("upgrade"),assetId,component,date:d,previous,next,reason,at:stamp()});state.upgrades.unshift(rec);event(state,assetId,"Note",reason,[],"Component upgrade",{scope:"Device",source:"Hardware Planning",upgradeId:rec.id});return rec;
+  }
+  function workload(state,a){
+    if(!computer(a))return {status:"Not applicable"};
+    const p=state.staff.find(x=>x.id===a.staffId),target=p&&p.active!==false&&Object.hasOwn(state.policy.roles,p.role)?state.policy.roles[p.role][p.seniority||"Intermediate"]:null;
+    if(!target)return {status:"Unknown",role:p?.role||"Unassigned",target:null};
+    const ram=gigabytes(a.ram),storage=gigabytes(a.storage);
+    return {status:ram===null||storage===null?"Unknown":ram>=target.ram&&storage>=target.storage?"Meets minimum":"Review required",role:p.role,seniority:p.seniority||"Intermediate",target,ram,storage};
+  }
+  function updatePolicy(state,input){
+    const reviewDays=number(input.reviewDays,1,3650,"Review interval"),role=textValue(input.role,80,"role"),seniority=String(input.seniority),category=String(input.category);
+    if(!Number.isInteger(reviewDays)||!seniorities.includes(seniority)||!categories.includes(category)||["__proto__","prototype","constructor"].includes(role))throw Error("Choose valid policy scope.");
+    const ram=number(input.ram,1,4096,"Minimum RAM"),storage=number(input.storage,1,1000000,"Minimum storage"),bookYears=number(input.bookYears,1,30,"Book years"),lifeYears=number(input.lifeYears,1,30,"Lifecycle years");
+    if(!Number.isInteger(bookYears)||!Number.isInteger(lifeYears))throw Error("Years must be whole numbers.");
+    const p=copy(state.policy);p.reviewDays=reviewDays;if(!Object.hasOwn(p.roles,role))p.roles[role]=Object.fromEntries(seniorities.map(s=>[s,{ram:8,storage:256}]));
+    p.roles[role][seniority]={ram,storage};p.lifecycle[category]={bookYears,lifeYears};state.policy=p;event(state,null,"Change","Updated fictional planning policy",[],"",{source:"Settings",context:{site:"All sites",name:"Demo policy"}});return p;
+  }
+  function saveFinance(state,assetId,input){
+    get(state,assetId);const cost=optional(input.cost,0,1e9,"Cost"),recordedNBV=optional(input.recordedNBV,0,1e9,"Recorded NBV"),purchased=input.purchased?date(input.purchased):null;
+    if(purchased&&purchased>today())throw Error("Purchase date cannot be in the future.");if(cost!==null&&recordedNBV!==null&&recordedNBV>cost)throw Error("Recorded NBV cannot exceed recorded cost.");
+    const reason=rationale(input.reason);state.finance[assetId]={cost,purchased,recordedNBV};event(state,assetId,"Change",reason,[],"",{source:"CapEx",operation:"Accounting inputs"});return state.finance[assetId];
+  }
+  function financial(state,a,on=today()){
+    const f=state.finance[a.id]||{},policy=state.policy.lifecycle[a.category],cost=f.cost??null,age=f.purchased?Math.max(0,days(f.purchased,on)/365.2425):null,estimate=cost===null||age===null||!policy?null:Math.round(Math.max(0,cost*(1-age/policy.bookYears))*100)/100;
+    return {assetId:a.id,tag:a.tag,category:a.category,site:a.site,status:a.status,cost,purchased:f.purchased||null,age,bookYears:policy?.bookYears??null,lifeYears:policy?.lifeYears??null,estimatedNBV:estimate,recordedNBV:f.recordedNBV??null,nbv:f.recordedNBV??estimate,nbvSource:f.recordedNBV!=null?"Recorded":estimate!=null?"Estimated":"Unknown",aging:age===null||!policy?"Unknown":age>=policy.lifeYears?"Policy age reached":"Within policy age"};
+  }
+  function setStaff(state,staffId,input){
+    const p=state.staff.find(x=>x.id===staffId);if(!p)throw Error("Staff profile not found.");
+    const name=textValue(input.name,80,"fictional name"),role=textValue(input.role,80,"role"),seniority=String(input.seniority),active=input.active===true,reason=rationale(input.reason);
+    if(!seniorities.includes(seniority))throw Error("Select valid seniority.");if(!active&&state.assets.some(a=>a.staffId===p.id))throw Error("Return all assigned devices before offboarding.");
+    const patch={name,role,seniority,active},changes=Object.keys(patch).filter(k=>p[k]!==patch[k]).map(k=>({field:k,before:p[k],after:patch[k]}));if(!changes.length)return false;
+    Object.assign(p,patch);event(state,null,"Staff",reason,changes,"",{source:"Staff Directory",context:{id:p.id,name:p.name,site:p.site,staffEmail:p.email,staffRole:p.role}});return true;
+  }
+  function archiveAsset(state,assetId,reason){
+    const a=get(state,assetId);reason=rationale(reason);if(a.staffId||state.queue.some(q=>q.assetId===assetId&&q.status==="Pending"))throw Error("Resolve custody and pending review before archiving.");
+    const saved=freezeDeep({asset:copy(a),at:stamp(),reason});state.recycle.unshift(saved);event(state,a.id,"Change",reason,[],"",{source:"Recycle Bin",operation:"Archive"});state.assets=state.assets.filter(x=>x.id!==assetId);return saved;
+  }
+  function restoreAsset(state,assetId,reason){
+    const item=state.recycle.find(x=>x.asset.id===assetId);if(!item)throw Error("Archived device not found.");reason=rationale(reason);if(state.assets.some(x=>x.id===item.asset.id||x.tag===item.asset.tag))throw Error("Active identity collision.");
+    const a=normalize(state,item.asset,{});a.revision=(a.revision||1)+1;state.assets.push(a);state.recycle=state.recycle.filter(x=>x!==item);event(state,a.id,"Change",reason,[],"",{source:"Recycle Bin",operation:"Restore"});return a;
+  }
+  function alerts(state,a){
+    const c=condition(state,a),w=workload(state,a),p=latest(state.plans,a.id),out=[];
+    const push=(rule,label,signature)=>{const key=JSON.stringify([a.id,rule,signature]);out.push({assetId:a.id,tag:a.tag,site:a.site,rule,label,key,acknowledged:state.acknowledgements.some(x=>x.key===key)});};
+    if(c.conflict||c.record&&!c.fresh)push("inspection","Review conflicting or stale inspection",JSON.stringify(state.hardware.filter(x=>x.assetId===a.id)));
+    if(["Critical","Degraded"].includes(c.status))push("condition","Review "+c.status.toLowerCase()+" condition",c.record.id);
+    if(w.status==="Review required")push("workload","Review specification gap",JSON.stringify([a.revision,w.role,w.seniority,w.target]));
+    if(p&&p.end<=today())push("lifecycle","Confirmed replacement date reached",p.id);
+    return out;
+  }
+  function acknowledge(state,assetId,key,reason){
+    const a=get(state,assetId),item=alerts(state,a).find(x=>x.key===key);if(!item||item.acknowledged)throw Error("Alert is no longer open.");
+    reason=rationale(reason);state.acknowledgements.unshift(freezeDeep({key,assetId,reason,at:stamp()}));event(state,assetId,"Change",reason,[],"",{source:"Notification Center",operation:"Acknowledge review"});return true;
+  }
+  function fleetRows(state,site="All sites"){return state.assets.filter(a=>a.status!=="Retired"&&(site==="All sites"||a.site===site)).map(a=>({asset:a,condition:condition(state,a),workload:workload(state,a),plan:latest(state.plans,a.id),financial:financial(state,a),alerts:alerts(state,a)}));}
+  return {create,addStaff,addAsset,edit,note,correctNote,differences,operationalReport,review,stage,decide,requiredChecks,statuses,categories,fields,seniorities,roles,computer,gigabytes,condition,recordInspection,savePlan,saveSpecs,addUpgrade,workload,updatePolicy,saveFinance,financial,setStaff,archiveAsset,restoreAsset,alerts,acknowledge,fleetRows,latest,today};
 })();

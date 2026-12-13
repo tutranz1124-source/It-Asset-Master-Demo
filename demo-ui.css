@@ -1530,3 +1530,73 @@ dialog[open]::backdrop{animation:backdrop-in var(--demo-motion) var(--demo-ease)
  .topbar .brand small{display:none}
  .topbar-actions{gap:6px}
 }
+
+
+/* AP-01 — independent app-aligned shell; no original runtime or company data.
+   Compact top navigation and slate/indigo surfaces. Existing controls and
+   responsive disclosure remain the single source of interaction. */
+:root {
+ --primary:#4f46e5; --primary-soft:#eef2ff; --ink:#1e293b;
+ --muted:#475569; --line:#dbe3ef; --bg:#f8fafc; --soft:#f8fafc;
+ --radius:12px; --focus-ring:#6366f1; --demo-shadow:0 1px 3px #0f172a0a;
+}
+.topbar {background:#fcfdff;border-color:var(--line)}
+.brand-mark {background:#eef2ff;color:#4f46e5;border:1px solid #c7d2fe;box-shadow:none}
+.brand strong {font-size:1.14rem}
+.sidebar {background:#fcfdff;color:var(--ink);border-color:var(--line)}
+.sidebar nav button {color:var(--muted);--nav-ink:#4338ca;--nav-tint:#eef2ff;--nav-border:#c7d2fe}
+.sidebar nav button[data-view=staff] {--nav-ink:#6b21a8;--nav-tint:#faf5ff;--nav-border:#e9d5ff}
+.sidebar nav button[data-view=fleet] {--nav-ink:#155e75;--nav-tint:#ecfeff;--nav-border:#a5f3fc}
+.sidebar nav button[data-view=report] {--nav-ink:#115e59;--nav-tint:#f0fdfa;--nav-border:#99f6e4}
+.sidebar nav button[data-view=activity] {--nav-ink:#334155;--nav-tint:#f8fafc;--nav-border:#cbd5e1}
+.sidebar nav button:hover {background:#f1f5f9}
+.sidebar nav button[aria-current=page] {color:var(--nav-ink);background:var(--nav-tint);border-color:var(--nav-border)}
+.sidebar nav button[aria-current=page]::before {background:var(--nav-ink)}
+.sidebar nav button[aria-current=page] svg,.sidebar nav button[aria-current=page] span {color:var(--nav-ink)}
+.btn.primary:hover:not(:disabled),.btn.active:hover:not(:disabled) {background:#4338ca;border-color:#4338ca;box-shadow:none}
+#create-dialog[data-kind=discard] .btn.primary:hover:not(:disabled) {background:#991b1b;border-color:#991b1b}
+.desktop-nav-toggle:hover,.desktop-nav-toggle[aria-expanded=false],.portfolio-link:hover {background:var(--primary-soft);color:var(--primary);border-color:#c7d2fe}
+.portfolio-link {color:var(--primary);border-color:#c7d2fe}
+.inventory-table .link-button:hover {color:#4338ca}
+.inventory-table .btn.ghost:hover {background:#eef2ff;color:#4338ca}
+.business-guide {border-color:#dbe3ef;border-top-color:var(--primary)}
+.guide-steps .is-current,.request-hint {background:#eef2ff;border-color:#c7d2fe}
+.request-hint {border-left-color:var(--primary)}
+.case-card small,.case-card>.btn,.request-label,.workday-sequence li.is-current span {color:#4338ca}
+.workday-sequence li.is-current {border-color:var(--primary);background:#eef2ff}
+.workday-metrics>div {background:#f8fafc;border-color:#dbe3ef}
+@media(min-width:901px) {
+ .app-shell,.app-shell[data-nav-hidden=true] {display:block;min-height:calc(100vh - 64px)}
+ .app-shell>.sidebar {position:sticky;top:64px;z-index:3;min-height:0;max-height:none;overflow:visible;display:flex;flex-direction:row;align-items:center;gap:8px;padding:6px 24px;border:0;border-bottom:1px solid var(--line)}
+ .app-shell[data-nav-hidden=true]>.sidebar {display:none}
+ .sidebar>.nav-label,.sidebar nav .nav-label {display:none}
+ .sidebar nav {display:flex;flex:1 1 auto;min-width:0;align-items:center;gap:4px;overflow-x:auto;overscroll-behavior-inline:contain;padding:4px;background:#f1f5f9;border:1px solid var(--line);border-radius:10px}
+ .sidebar nav button {min-height:34px;flex:0 0 auto;padding:6px 10px;font-size:.9rem;gap:6px;white-space:nowrap;border-radius:7px}
+ .sidebar nav button svg {width:16px;height:16px;flex-basis:16px}
+ .sidebar nav button[aria-current=page]::before {display:none}
+ .sidebar-bottom {flex:0 0 auto;display:block;margin:0;padding:0;border:0;position:relative}
+ .sidebar-bottom .demo-tools[open] {position:relative}
+ .sidebar-bottom .demo-tools[open]>p,.sidebar-bottom .demo-tools[open]>.btn {max-width:180px}
+ main {max-width:1720px;margin:0 auto;padding:18px 24px 28px}
+ .workspace-top {margin-bottom:10px}
+ .toolbar {margin-bottom:16px;border-radius:10px}
+ .section-head {margin-bottom:16px}
+ .section-head h1 {font-size:1.65rem}
+ .inventory-table th,.inventory-table td {padding:9px 12px}
+}
+
+/* App parity: compact operational data views. */
+.parity-panel-body{padding:12px 16px 16px;min-width:0}
+.parity-panel-body .table-wrap{margin:0 -16px}
+.parity-panel-body table th,.parity-panel-body table td{padding:9px 12px}
+.parity-panel-body .form-grid{gap:12px}
+.parity-panel-body form>.btn{margin-top:12px}
+.parity-panel-body .subtle{line-height:1.6}
+.sidebar nav button[data-view=capex]{--nav-ink:#166534;--nav-tint:#f0fdf4;--nav-border:#bbf7d0}
+.sidebar nav button[data-view=inventory]{--nav-ink:#115e59;--nav-tint:#f0fdfa;--nav-border:#99f6e4}
+.sidebar nav button[data-view=alerts]{--nav-ink:#92400e;--nav-tint:#fffbeb;--nav-border:#fde68a}
+.sidebar nav button[data-view=settings],.sidebar nav button[data-view=recycle]{--nav-ink:#334155;--nav-tint:#f1f5f9;--nav-border:#cbd5e1}
+.people-card>.actions{display:flex;justify-content:space-between;margin:6px 0}
+#workspace[data-page=assets] .inventory-table{min-width:650px}
+#detail .detail-box{border-color:var(--line)}
+@media(max-width:700px){.parity-panel-body{padding:10px 12px}.parity-panel-body .table-wrap{margin:0 -12px}#workspace[data-page=assets] .inventory-table{min-width:0}}
