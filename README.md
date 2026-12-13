@@ -1,5 +1,11 @@
 # IT Asset Master — demo editions
 
+## Current release candidate — V32
+
+The browser edition now has 13 workspaces, a list-first Asset Master with optional cards, editable staff profiles, manual inspection evidence, confirmed plans, component-upgrade history, workload policy, site inventory, illustrative CapEx, review acknowledgements and session recycle/restore. CSV/XLSX exports follow the filtered asset/staff list or the selected-site inventory/operational CapEx cohort. JSON summaries remain available. Legacy comparison/review pages are fictional training scenarios, not a representation of the retired operational import workflow. Notifications here are hardware/planning review items, not live offboarding. All state is temporary and all default data fictional. No backend, real imports, hardware diagnostics, actual identity or durable audit guarantees.
+
+The sections below are historical milestones and describe their respective versions, not current functionality. Browser baseline 0a396e4 passed 196 Chromium checks, 11 business-flow checks and 22 model checks; V32 changes require their own CI, including independent spreadsheet-reader validation of actual browser downloads. See Actions for the exact candidate result. The separately maintained private Windows V3 SQLite candidate is not a public release.
+
 A small, independent browser adaptation of an offline IT asset management application. It demonstrates selected workflows from the original project: Asset Master, Staff Directory, Device Journal, Activity Log, Reality vs. AssetTiger reconciliation, Tiger Update, and basic fleet distribution.
 
 ## Run
@@ -24,7 +30,7 @@ Then open `http://127.0.0.1:8080`. For GitHub Pages, publish the root of the mai
 
 ## Privacy and scope
 
-Every default record is fictional, with DEMO-prefixed identifiers, example.invalid emails, and generic demo offices. No company records, private repository history, credentials, production files, encrypted vaults or internal configuration were copied. Do not enter real employee information. The site has no backend or external service integration; the Content Security Policy blocks network connections. The export action saves a local JSON summary only.
+Every default record is fictional, with DEMO-prefixed identifiers, example.invalid emails, and generic demo offices. No company records, private repository history, credentials, production files, encrypted vaults or internal configuration were copied. Do not enter real employee information. The site has no backend or external service integration; the Content Security Policy blocks network connections. The original release exported a local JSON summary; current V32 also supports scoped CSV/XLSX as described above.
 
 This is a standalone **subset and adaptation**, not the complete original application or an authoritative implementation of its business rules. The original PowerShell RPC server, encrypted persistence, import contracts, full lifecycle/workload policy evaluation, backups, and administrative tooling are intentionally excluded. Health remains unknown and service-life plans unconfirmed when no evidence exists. Reconciliation staging here is a simplified demo interaction, not a claim that the original workflows are identical.
 

@@ -43,6 +43,18 @@ async function checkInventoryCustody(page, id, holder, status) {
   await panel.locator(sel("inventory-layout","list")).click();
   await visible(panel.locator(".inventory-table"));
 }
+async function saveExportPair(page, kind, label, expected) {
+  const dir=path.join(out,"exports");
+  await fs.mkdir(dir,{recursive:true});
+  for(const fmt of ["csv","xlsx"]){
+    const pending=page.waitForEvent("download");
+    await page.locator("#workspace "+sel("parity-export",kind+"-"+fmt)).click();
+    const download=await pending;
+    assert.equal(download.suggestedFilename(),"synthetic-"+kind+"."+fmt);
+    await download.saveAs(path.join(dir,label+"."+fmt));
+  }
+  await fs.writeFile(path.join(dir,label+".json"),JSON.stringify(expected));
+}
 async function navigate(page, view) {
   const button = page.locator('#workspace-navigation [data-view="' + view + '"]');
   if (!(await button.isVisible())) await page.locator("#compact-nav-toggle").click();
@@ -241,11 +253,43 @@ async function main() {
           await page.locator('#parity-form [name="recordedNBV"]').fill("50");
           await page.locator('#parity-form [name="purchased"]').fill("2010-01-01");await reason();await submit();
           await contains(page.locator("#workspace"),"USD 50");
-          for(const fmt of ["csv","xlsx"]){
-            const promise=page.waitForEvent("download");
-            await page.locator('#workspace '+sel("parity-export","capex-"+fmt)).click();
-            const d=await promise;assert.equal(d.suggestedFilename(),"synthetic-capex."+fmt);
-          }
+          const ids=await page.locator('#workspace [data-action="parity-finance"]').evaluateAll(nodes=>nodes.map(n=>n.dataset.id.replace("DEMO-ASSET-","DEMO-")));
+          await saveExportPair(page,"capex",key+"-capex",{kind:"capex",ids,site:"All sites",finance:{tag:"DEMO-001",cost:1000,recorded:50,effective:50}});
+        });
+        await runCase(key+"-scoped-exports",page,async()=>{
+          await navigate(page,"assets");
+          await page.locator("#site").selectOption("Demo Office A");
+          await page.locator('[data-filter="asset-status"]').selectOption("Available");
+          await page.locator('[data-filter="asset-category"]').selectOption("Laptop");
+          await page.locator("#search").fill("DEMO-004");
+          await visible(page.locator(".inventory-table tbody tr"));
+          assert.equal(await page.locator(".inventory-table tbody tr").count(),1);
+          await saveExportPair(page,"assets",key+"-assets",{kind:"assets",ids:["DEMO-004"],site:"Demo Office A"});
+          await page.locator("#search").fill("__no_matching_export__");
+          const downloads=[];
+          const record=d=>downloads.push(d);
+          page.on("download",record);
+          try {
+            await page.locator("#workspace "+sel("parity-export","assets-xlsx")).click();
+            await contains(page.locator("#feedback"),"No matching records to export.");
+            assert.equal(downloads.length,0);
+          } finally {page.off("download",record);}
+          await navigate(page,"staff");
+          await page.locator("#search").fill("Alex Example");
+          assert.equal(await page.locator(".people-card").count(),1);
+          await saveExportPair(page,"staff",key+"-staff",{kind:"staff",ids:["DEMO-EMP-001"],site:"Demo Office A"});
+          await navigate(page,"inventory");
+          await page.locator("#site").selectOption("Demo Office B");
+          const inventoryIds=await page.locator('#workspace [data-action="detail"]').evaluateAll(nodes=>nodes.map(n=>n.dataset.id.replace("DEMO-ASSET-","DEMO-")));
+          assert.ok(inventoryIds.includes("DEMO-021"),"Retired inventory must remain visible");
+          await saveExportPair(page,"inventory",key+"-inventory",{kind:"inventory",ids:inventoryIds,site:"Demo Office B"});
+          await navigate(page,"capex");
+          const capexIds=await page.locator('#workspace [data-action="parity-finance"]').evaluateAll(nodes=>nodes.map(n=>n.dataset.id.replace("DEMO-ASSET-","DEMO-")));
+          assert.ok(!capexIds.includes("DEMO-021"),"Retired assets excluded from operational CapEx");
+          await saveExportPair(page,"capex",key+"-capex-site",{kind:"capex",ids:capexIds,site:"Demo Office B"});
+          await page.locator("#site").selectOption("All sites");
+          await navigate(page,"assets");
+          await page.locator("#workspace "+sel("clear-filters")).click();
         });
         await runCase(key+"-archive-restore",page,async()=>{
           await navigate(page,"assets");

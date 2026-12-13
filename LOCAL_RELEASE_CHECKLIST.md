@@ -1,6 +1,6 @@
 # Full local edition — release gates
 
-Status: private candidate prepared; public distribution not approved or runtime-tested.
+Status: private Local Demo V3 candidate uses a dedicated SQLite encrypted-snapshot store beneath the original PowerShell business logic; public distribution not approved or native runtime-tested. Do not substitute public Web Demo CI for private V3 native acceptance. The separate private candidate must prove actual authenticated vault writes, restart, independent writer conflicts, recovery, dependencies and source clearance.
 
 ## Required before publishing a code-only archive
 
