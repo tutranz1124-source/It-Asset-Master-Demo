@@ -1,4 +1,8 @@
-# Business rule alignment — Web Demo V8
+# Business rule alignment — Web Demo V32
+
+## Current alignment addendum
+
+The WC70–74-informed web adaptation now supports fictional manual inspection and conflicts, confirmed service-life dates, append-only component upgrade records, editable role/seniority RAM/storage policy, independent accounting inputs and NBV, staff profile activation/offboarding with custody guards, archive/restore and derived review acknowledgements. The selected-site inventory includes retired assets; the operational fleet and CapEx exclude them. Filtered asset/staff exports reuse the displayed cohort. These are independent demo implementations, not copied backend semantics. In particular, RAM/storage checks are not CPU/GPU benchmarks; financial policy is illustrative; health/planning review notifications are not the original offboarding notification center; legacy reference comparison and queue are retained solely for the guided fictional workday. Native Windows/SQLite and operational application behavior remain separate acceptance gates. The V8 matrix below is retained as historical context, superseded where the current addendum describes new functionality.
 
 Scope: static comparison of the private local candidate's pinned runtime and this independently authored browser demo. This is not certification of runtime parity, nor authorization to publish the private source.
 

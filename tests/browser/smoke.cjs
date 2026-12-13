@@ -25,6 +25,36 @@ const contains = async (locator, expected) => {
   await visible(locator);
   assert.ok((await locator.innerText()).includes(expected), "Expected visible text: " + expected);
 };
+// Verify the exact device, not another record with the same status or holder.
+async function checkInventoryCustody(page, id, holder, status) {
+  const panel = page.locator("#workspace .inventory-panel");
+  await visible(panel.locator(".inventory-table"));
+  assert.equal(await panel.locator(sel("inventory-layout","list")).getAttribute("aria-pressed"),"true");
+  for (const layout of ["list","cards"]) {
+    await panel.locator(sel("inventory-layout",layout)).click();
+    assert.equal(await panel.locator(sel("inventory-layout",layout)).getAttribute("aria-pressed"),"true");
+    const target = panel.locator(layout==="list"?".inventory-table tbody tr":".asset-card").filter({has:page.locator(sel("detail",id))});
+    await visible(target);
+    assert.equal(await target.count(),1,"Expected exactly one matching device");
+    await contains(target,holder);
+    assert.equal(await target.locator(".pill").innerText(),status);
+    await checkGeometry(page);
+  }
+  await panel.locator(sel("inventory-layout","list")).click();
+  await visible(panel.locator(".inventory-table"));
+}
+async function saveExportPair(page, kind, label, expected) {
+  const dir=path.join(out,"exports");
+  await fs.mkdir(dir,{recursive:true});
+  for(const fmt of ["csv","xlsx"]){
+    const pending=page.waitForEvent("download");
+    await page.locator("#workspace "+sel("parity-export",kind+"-"+fmt)).click();
+    const download=await pending;
+    assert.equal(download.suggestedFilename(),"synthetic-"+kind+"."+fmt);
+    await download.saveAs(path.join(dir,label+"."+fmt));
+  }
+  await fs.writeFile(path.join(dir,label+".json"),JSON.stringify(expected));
+}
 async function navigate(page, view) {
   const button = page.locator('#workspace-navigation [data-view="' + view + '"]');
   if (!(await button.isVisible())) await page.locator("#compact-nav-toggle").click();
@@ -223,11 +253,43 @@ async function main() {
           await page.locator('#parity-form [name="recordedNBV"]').fill("50");
           await page.locator('#parity-form [name="purchased"]').fill("2010-01-01");await reason();await submit();
           await contains(page.locator("#workspace"),"USD 50");
-          for(const fmt of ["csv","xlsx"]){
-            const promise=page.waitForEvent("download");
-            await page.locator('#workspace '+sel("parity-export","capex-"+fmt)).click();
-            const d=await promise;assert.equal(d.suggestedFilename(),"synthetic-capex."+fmt);
-          }
+          const ids=await page.locator('#workspace [data-action="parity-finance"]').evaluateAll(nodes=>nodes.map(n=>n.dataset.id.replace("DEMO-ASSET-","DEMO-")));
+          await saveExportPair(page,"capex",key+"-capex",{kind:"capex",ids,site:"All sites",finance:{tag:"DEMO-001",cost:1000,recorded:50,effective:50}});
+        });
+        await runCase(key+"-scoped-exports",page,async()=>{
+          await navigate(page,"assets");
+          await page.locator("#site").selectOption("Demo Office A");
+          await page.locator('[data-filter="asset-status"]').selectOption("Available");
+          await page.locator('[data-filter="asset-category"]').selectOption("Laptop");
+          await page.locator("#search").fill("DEMO-004");
+          await visible(page.locator(".inventory-table tbody tr"));
+          assert.equal(await page.locator(".inventory-table tbody tr").count(),1);
+          await saveExportPair(page,"assets",key+"-assets",{kind:"assets",ids:["DEMO-004"],site:"Demo Office A"});
+          await page.locator("#search").fill("__no_matching_export__");
+          const downloads=[];
+          const record=d=>downloads.push(d);
+          page.on("download",record);
+          try {
+            await page.locator("#workspace "+sel("parity-export","assets-xlsx")).click();
+            await contains(page.locator("#feedback"),"No matching records to export.");
+            assert.equal(downloads.length,0);
+          } finally {page.off("download",record);}
+          await navigate(page,"staff");
+          await page.locator("#search").fill("Alex Example");
+          assert.equal(await page.locator(".people-card").count(),1);
+          await saveExportPair(page,"staff",key+"-staff",{kind:"staff",ids:["DEMO-EMP-001"],site:"Demo Office A"});
+          await navigate(page,"inventory");
+          await page.locator("#site").selectOption("Demo Office B");
+          const inventoryIds=await page.locator('#workspace [data-action="detail"]').evaluateAll(nodes=>nodes.map(n=>n.dataset.id.replace("DEMO-ASSET-","DEMO-")));
+          assert.ok(inventoryIds.includes("DEMO-021"),"Retired inventory must remain visible");
+          await saveExportPair(page,"inventory",key+"-inventory",{kind:"inventory",ids:inventoryIds,site:"Demo Office B"});
+          await navigate(page,"capex");
+          const capexIds=await page.locator('#workspace [data-action="parity-finance"]').evaluateAll(nodes=>nodes.map(n=>n.dataset.id.replace("DEMO-ASSET-","DEMO-")));
+          assert.ok(!capexIds.includes("DEMO-021"),"Retired assets excluded from operational CapEx");
+          await saveExportPair(page,"capex",key+"-capex-site",{kind:"capex",ids:capexIds,site:"Demo Office B"});
+          await page.locator("#site").selectOption("All sites");
+          await navigate(page,"assets");
+          await page.locator("#workspace "+sel("clear-filters")).click();
         });
         await runCase(key+"-archive-restore",page,async()=>{
           await navigate(page,"assets");
@@ -376,8 +438,7 @@ async function main() {
           await closeDialog(page,"#detail");
           await contains(guide.locator("h2"),"Your workday summary");
           assert.equal(await guide.locator(".is-done").count(),4);
-          await contains(page.locator(".asset-grid"),"Alex Example");
-          await contains(page.locator(".asset-grid"),"Checked Out");
+          await checkInventoryCustody(page,"DEMO-ASSET-001","Alex Example","Checked Out");
           await screenshot(page,key+"-complete");
           await checkGeometry(page);
           assert.deepEqual(errors,[]);
@@ -424,8 +485,7 @@ async function main() {
           await contains(page.locator(".journal-timeline"),"Fictional notebook and accessories recovered.");
           await contains(page.locator(".journal-timeline"),"Fictional inspection confirms readiness.");
           await closeDialog(page,"#detail");
-          await contains(page.locator(".asset-grid"),"Available");
-          await contains(page.locator(".asset-grid"),"Unassigned");
+          await checkInventoryCustody(page,"DEMO-ASSET-017","Unassigned","Available");
           await guide.locator(sel("guide-open")).click();
           await contains(guide.locator("h2"),"Your workday summary");
           assert.equal(await guide.locator(".is-done").count(),4);
