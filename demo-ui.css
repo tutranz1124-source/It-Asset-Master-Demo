@@ -1584,3 +1584,19 @@ dialog[open]::backdrop{animation:backdrop-in var(--demo-motion) var(--demo-ease)
  .section-head h1 {font-size:1.65rem}
  .inventory-table th,.inventory-table td {padding:9px 12px}
 }
+
+/* App parity: compact operational data views. */
+.parity-panel-body{padding:12px 16px 16px;min-width:0}
+.parity-panel-body .table-wrap{margin:0 -16px}
+.parity-panel-body table th,.parity-panel-body table td{padding:9px 12px}
+.parity-panel-body .form-grid{gap:12px}
+.parity-panel-body form>.btn{margin-top:12px}
+.parity-panel-body .subtle{line-height:1.6}
+.sidebar nav button[data-view=capex]{--nav-ink:#166534;--nav-tint:#f0fdf4;--nav-border:#bbf7d0}
+.sidebar nav button[data-view=inventory]{--nav-ink:#115e59;--nav-tint:#f0fdfa;--nav-border:#99f6e4}
+.sidebar nav button[data-view=alerts]{--nav-ink:#92400e;--nav-tint:#fffbeb;--nav-border:#fde68a}
+.sidebar nav button[data-view=settings],.sidebar nav button[data-view=recycle]{--nav-ink:#334155;--nav-tint:#f1f5f9;--nav-border:#cbd5e1}
+.people-card>.actions{display:flex;justify-content:space-between;margin:6px 0}
+#workspace[data-page=assets] .inventory-table{min-width:650px}
+#detail .detail-box{border-color:var(--line)}
+@media(max-width:700px){.parity-panel-body{padding:10px 12px}.parity-panel-body .table-wrap{margin:0 -12px}#workspace[data-page=assets] .inventory-table{min-width:0}}
