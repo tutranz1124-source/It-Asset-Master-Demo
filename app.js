@@ -1,7 +1,8 @@
 "use strict";
 (() => {
 const M=DemoModel;
-let inventoryLayout="cards";
+let inventoryLayout="list";
+let policyRole="Designer",policySeniority="Intermediate",policyCategory="Laptop";
 let businessGuide=null;
 let continuousWorkday=false,pausedWorkdayGuide=null;
 let completedCases=new Map();
@@ -101,7 +102,7 @@ function openCreate(kind){
  $("#create-content").innerHTML='<form id="create-form" data-kind="'+kind+'"><p class="subtle">Demo only. Identifiers and email addresses are generated automatically. Do not enter real employee or device information.</p>'+(isAsset?"":requestHint("staff"))+'<div class="form-grid">'+
  (isAsset?'<label>Device name<input name="name" required maxlength="100" placeholder="Demo laptop"></label><label>Category<select name="category">'+M.categories.map(c=>opt(c,c,"Laptop")).join("")+'</select></label>':'<label>Fictional name<input name="name" required maxlength="80" placeholder="Demo Person"></label><label>Role<input name="role" required maxlength="80" placeholder="Designer"></label>')+
  '<label>Site<select name="site">'+siteOptions(current)+'</select></label>'+
- (isAsset?'<label>Assigned user<select name="staffId">'+opt("","Unassigned","")+state.staff.map(s=>opt(s.id,s.name+" · "+s.site,"")).join("")+'</select></label><label>Status<select name="status">'+M.statuses.map(s=>opt(s,s,"Available")).join("")+'</select></label>':'')+
+ (isAsset?'<label>Assigned user<select name="staffId">'+opt("","Unassigned","")+state.staff.filter(s=>s.active!==false).map(s=>opt(s.id,s.name+" · "+s.site,"")).join("")+'</select></label><label>Status<select name="status">'+M.statuses.map(s=>opt(s,s,"Available")).join("")+'</select></label>':'')+
  '</div>'+(isAsset?'<p class="subtle">Select the actual device site. Assigning a person does not move the device.</p><div data-evidence></div>':"")+'<p id="create-error" class="error" role="alert"></p><div class="actions">'+button("Cancel","close-create","","secondary")+'<button class="btn primary" type="submit">'+(isAsset?"Register asset":"Create staff profile")+'</button></div></form>';
  if(isAsset)refreshEvidence($("#create-form"));
  presentCreate(isAsset?"device":"person",isAsset?"Set up a fictional device in your inventory.":"Create a fictional staff profile.");
@@ -137,7 +138,7 @@ function syncAssignment(form,changed){
  const person=form.elements.staffId,status=form.elements.status;
  if(!person||!status)return;
  if(changed==="staffId"&&person.value&&(status.value==="Available"||status.value==="Retired"))status.value="Checked Out";
- else if(changed==="staffId"&&!person.value&&status.value==="Checked Out")status.value="Available";
+ else if(changed==="staffId"&&!person.value)status.value="Available";
  else if(changed==="status"&&(status.value==="Available"||status.value==="Retired"))person.value="";
  // Never infer physical site from staff selection; mismatched sites remain invalid.
 }
@@ -454,11 +455,11 @@ function render(){
  updateGuideMilestones();
  $("#workspace").dataset.page=view;
  $("#banner").textContent=(state.assets.length||state.staff.length)?"Sample workspace · session only":"Empty workspace · session only";
- $("#workspace-name").textContent=({overview:"Overview",assets:"Devices",staff:"People",reconcile:"Compare records",queue:"Review updates",activity:"Activity",fleet:"Fleet overview",report:"Reports"})[view];
+ $("#workspace-name").textContent=({overview:"Overview",assets:"Asset Master",staff:"Staff Directory",reconcile:"Legacy comparison",queue:"Legacy review",activity:"Activity Log",fleet:"Fleet Intelligence",report:"Reports",inventory:"Inventory",capex:"CapEx",settings:"Settings",recycle:"Recycle Bin",alerts:"Notifications"})[view];
  document.querySelectorAll(".sidebar [data-view]").forEach(b=>{const active=b.dataset.view===view;b.setAttribute("aria-current",active?"page":"false");});
- $("#workspace").innerHTML=({overview:overviewView,assets:assetsView,staff:staffView,reconcile:reconcileView,queue:queueView,activity:activityView,fleet:fleetView,report:reportView}[view])();
+ $("#workspace").innerHTML=({overview:overviewView,assets:assetsView,staff:staffView,reconcile:reconcileView,queue:queueView,activity:activityView,fleet:fleetView,report:reportView,inventory:inventoryReportView,capex:capexView,settings:settingsView,recycle:recycleView,alerts:alertsView}[view])();
  $("#notice").textContent=error;
- $("#search").value=query;$("#search").disabled=["overview","report","fleet"].includes(view);$("#search").placeholder=({overview:"Overview by site",assets:"Search devices…",staff:"Search people…",reconcile:"Search differences…",queue:"Search updates…",activity:"Search activity…",fleet:"Fleet by site",report:"Report by site"})[view];$("#site").value=site;
+ $("#search").value=query;$("#search").disabled=["overview","report","fleet","inventory","capex","settings","recycle","alerts"].includes(view);$("#search").placeholder=({overview:"Overview by site",assets:"Search devices…",staff:"Search people…",reconcile:"Search differences…",queue:"Search updates…",activity:"Search activity…",fleet:"Fleet by site",report:"Report by site",inventory:"Inventory by site",capex:"CapEx by site",settings:"Global policy",recycle:"Archived records by site",alerts:"Review items by site"})[view];$("#site").value=site;
  renderDetail();
  renderBusinessGuide();
 }
@@ -483,7 +484,7 @@ function overviewView(){
  return '<section class="home-hero"><div class="home-hero-copy"><div class="home-kicker">INTERACTIVE BUSINESS CASE</div><h1>IT operations, in practice.</h1><p>Manage equipment across a fictional creative company. Experience a full fictional IT workday, choose individual business cases, or explore the workspace independently.</p><div class="actions">'+button(businessGuide||pausedWorkdayGuide?"Resume guided workday":completedCases.size===workdayCases.length?"Review workday":completedCases.size?"Continue your workday":"Start your workday","guide-workday","","primary")+'<button type="button" class="btn secondary" data-view="assets">Explore workspace →</button></div></div>'+artwork+'</section>'+
  '<section class="case-intro"><div><span class="guide-kicker">THE BUSINESS CHALLENGE</span><h2>Manage equipment throughout its working life</h2><p>Keep inventory accurate, equip new colleagues and record operational decisions. Work through actual records, not a simulated tour.</p></div><div class="case-intro-counts"><div><strong>'+state.staff.length+'</strong><small>Fictional people</small></div><div><strong>'+state.assets.length+'</strong><small>Devices</small></div><div><strong>'+new Set([...state.assets,...state.staff].map(x=>x.site)).size+'</strong><small>Represented offices</small></div></div></section>'+
  '<section class="business-cases"><div class="case-heading"><div><span class="guide-kicker">CHOOSE A BUSINESS CASE</span><h2>Experience everyday IT operations</h2><p>'+completedCases.size+' of '+workdayCases.length+' cases completed this session. Each case uses the actual workspace.</p></div>'+button("Management review","guide-management","","secondary")+(pausedWorkdayGuide?button("End paused workday","guide-end-paused","","secondary"):"")+'</div><div class="case-grid">'+workdayCases.map((c,i)=>'<article class="case-card"><span class="component-icon">'+(c.icon==="compare"?uiIcon("compare"):icon(c.icon))+'</span><div><small>CASE '+String(i+1).padStart(2,"0")+'</small><h3>'+h(c.title)+'</h3><p>'+h(c.description)+'</p></div>'+businessCaseAction(c.kind,c.start,c.action)+'</article>').join("")+'</div></section>'+
- '<section class="portfolio-context"><div><span class="guide-kicker">ABOUT THIS PROJECT</span><h2>Business rules behind the interface</h2><p>An independent browser adaptation of a local IT asset administration tool. Fictional records and real in-browser operations; no connection to AssetTiger or the original backend.</p></div><details><summary>Technical overview &amp; scope</summary><div class="portfolio-rules">'+workdayCases.map(c=>'<div><strong>'+h(c.title)+'</strong><p>'+h(requestBriefs[c.kind].technical)+'</p></div>').join("")+'</div><p class="subtle">Session-only state. No production credentials, live imports, encrypted vault, measured hardware health or confirmed service-life planning in this web edition.</p></details></section>'+
+ '<section class="portfolio-context"><div><span class="guide-kicker">ABOUT THIS PROJECT</span><h2>Business rules behind the interface</h2><p>An independent browser adaptation of a local IT asset administration tool. Fictional records and real in-browser operations; no connection to AssetTiger or the original backend.</p></div><details><summary>Technical overview &amp; scope</summary><div class="portfolio-rules">'+workdayCases.map(c=>'<div><strong>'+h(c.title)+'</strong><p>'+h(requestBriefs[c.kind].technical)+'</p></div>').join("")+'</div><p class="subtle">Session-only state. No production credentials, live imports, encrypted vault or component diagnostic measurements. Manual inspections, plans and accounting are fictional session records.</p></details></section>'+
  '<div class="home-metrics">'+stat("device","Devices",c.total,"In this location")+stat("people","Assigned",c.assigned,"Linked to a person")+stat("ready","Available",c.available,"Ready to use")+stat("repair","In repair",c.inRepair,"Needs attention")+'</div>'+
  '<div class="home-grid"><section class="home-panel"><h2>Where things stand</h2><p>Device status · '+h(report.site)+'</p>'+chart+(c.total?'':'<p class="home-tip">No devices here yet. Add one to get started.</p>')+'<p class="home-tip">Assigned includes devices in repair that still have a holder.</p></section>'+
  '<section class="home-panel"><h2>What would you like to do?</h2><p>Explore the everyday workflows.</p><div class="home-links">'+link("people","staff","Find a person","See who is using each device")+link("compare","reconcile","Compare records","Review differences with the reference inventory")+link("history","activity","See recent activity","Follow notes and changes")+link("chart","fleet","Explore your fleet","See the mix of devices")+'</div></section></div>'+
@@ -501,17 +502,17 @@ function assetCard(a){
 }
 function assetsView(){
  const all=state.assets.filter(inSite),shown=all.filter(a=>(assetStatus==="All"||a.status===assetStatus)&&(assetCategory==="All"||a.category===assetCategory)&&matches(a.tag,a.name,a.category,a.site,a.status,staffName(a.staffId)));
- return '<div class="section-head"><div><h1>Devices</h1><p>Find a device, see who uses it, or update its details.</p></div>'+'<div class="actions head-actions">'+button("Export site inventory","export","","secondary")+button("+ Register asset","create-asset","","primary")+'</div>'+'</div>'+
+ return '<div class="section-head"><div><h1>Asset Master</h1><p>Find a device, see who uses it, or update its details.</p></div>'+'<div class="actions head-actions">'+button("Export site inventory","export","","secondary")+exportButtons("assets")+button("+ Register asset","create-asset","","primary")+'</div>'+'</div>'+
  '<div class="metrics">'+card("Total assets",all.length,"Current site selection")+card("Assigned",all.filter(a=>a.staffId).length,"Includes assigned repairs")+card("Available",all.filter(a=>a.status==="Available").length,"Ready for allocation")+card("In repair",all.filter(a=>a.status==="In Repair").length,"Requires attention")+'</div>'+
  '<section class="panel inventory-panel"><div class="panel-head"><div><h2>Inventory</h2><small>'+shown.length+' of '+all.length+' devices · current site</small></div><div class="filter-group">'+filter("Status","asset-status",["All",...M.statuses],assetStatus)+filter("Category","asset-category",["All",...M.categories],assetCategory)+button("Clear","clear-filters","","ghost")+'<div class="inventory-layout-toggle" role="group" aria-label="Inventory layout">'+["cards","list"].map(k=>'<button type="button" class="btn '+(inventoryLayout===k?"active":"")+'" aria-pressed="'+String(inventoryLayout===k)+'" data-action="inventory-layout" data-id="'+k+'">'+(k==="cards"?"Cards":"List")+'</button>').join("")+'</div></div></div>'+
  (shown.length?(inventoryLayout==="cards"?'<div class="asset-grid">'+shown.map(assetCard).join("")+'</div>':table(["Device / asset tag","Assigned user","Site","Status",""],shown.map(a=>row(['<div class="device-cell"><span class="device-icon" aria-hidden="true">'+uiIcon(a.category)+'</span><div><button class="link-button" data-action="detail" data-id="'+h(a.id)+'">'+h(a.name)+'</button><small><span class="mono">'+h(a.tag)+'</span> · '+h(a.category)+'</small></div></div>',a.staffId?person(staffName(a.staffId)):'<span class="subtle">Unassigned</span>',h(a.site),pill(a.status),button("View","detail",a.id,"ghost")])),"inventory-table")):empty("No matching assets. Clear filters or register a fictional device."))+'</section>';
 }
 function staffView(){
  const scoped=state.staff.filter(inSite),shown=scoped.filter(s=>matches(s.name,s.email,s.role,s.site));
- return '<div class="section-head"><div><h1>People</h1><p>See your team and the devices they use.</p></div>'+button("Add a person","create-staff","","primary")+'</div><p class="result-caption">'+shown.length+' of '+scoped.length+' people · current site</p>'+
+ return '<div class="section-head"><div><h1>Staff Directory</h1><p>See your team and the devices they use.</p></div><div class="actions">'+exportButtons("staff")+button("Add a person","create-staff","","primary")+'</div></div><p class="result-caption">'+shown.length+' of '+scoped.length+' people · current site</p>'+
  (shown.length?'<div class="people-grid">'+shown.map(s=>{
  const assigned=state.assets.filter(a=>a.staffId===s.id);
- return '<article class="people-card">'+person(s.name,s.email)+'<div class="people-meta"><span class="people-role">'+h(s.role)+'</span><span>'+h(s.site)+'</span></div><div class="people-devices"><h3>Assigned devices · '+assigned.length+'</h3>'+
+ return '<article class="people-card">'+person(s.name,s.email)+'<div class="people-meta"><span class="people-role">'+h(s.role)+' · '+h(s.seniority||"Intermediate")+'</span><span>'+h(s.site)+'</span></div><div class="actions">'+pill(s.active===false?"Offboarded":"Active")+button("Edit profile","parity-staff",s.id,"secondary")+'</div><div class="people-devices"><h3>Assigned devices · '+assigned.length+'</h3>'+
  (assigned.length?assigned.map(a=>'<button type="button" class="people-device" data-action="detail" data-id="'+h(a.id)+'"><span class="device-icon">'+uiIcon(a.category)+'</span><span class="people-device-copy"><strong>'+h(a.name)+'</strong><small>'+h(a.tag)+' · '+h(a.status)+'</small></span><span class="arrow" aria-hidden="true">→</span></button>').join(""):'<p class="people-none">No assigned devices.</p>')+'</div></article>';
  }).join("")+'</div>':'<section class="panel">'+empty("No people match this view. Add a fictional person or change your search.")+'</section>');
 }
@@ -626,7 +627,7 @@ function reportView(){
  '<section class="panel report-panel"><div class="panel-head"><h2>Reference alignment</h2></div>'+comparison+issues+'</section>'+
  '<section class="panel"><div class="panel-head"><h2>Pending Tiger Update</h2><span>'+report.queue.pending+' pending · '+report.queue.stale+' stale</span></div>'+(report.queue.items.length?table(["Asset tag","Staged at","State","Reason"],report.queue.items.map(q=>row([h(q.tag),h(time(q.at)),pill(q.stale?"Stale":"Pending"),h(q.reason)]))):empty("No pending items in this site scope."))+'</section>'+
  '<section class="panel"><div class="panel-head"><h2>Recent recorded activity</h2><span>'+report.activity.shown+' of '+report.activity.total+' events</span></div>'+(report.activity.recent.length?report.activity.recent.map(e=>eventCard(e,true)).join(""):empty("No recorded activity."))+'</section>'+
- '<div class="callout">Physical health and confirmed service-life plans: not assessed by this demo. No replacement or upgrade forecasts are inferred from inventory status.</div>';
+ '<div class="callout">Review fictional manual condition and confirmed service plans in Fleet Intelligence. No replacement or upgrade forecast is inferred from inventory status.</div>';
 }
 function exportWorkday(){
  if(view!=="report"||site!=="All sites")return;
@@ -639,11 +640,93 @@ function exportReport(){
  const url=URL.createObjectURL(new Blob([JSON.stringify(reportSnapshot,null,2)],{type:"application/json"}));
  const link=document.createElement("a");link.href=url;link.download="synthetic-operational-report.json";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-function fleetView(){
- const all=state.assets.filter(inSite),total=all.length;
- const groups=M.categories.map(category=>({category,count:all.filter(a=>a.category===category).length}));
- return '<div class="section-head"><div><h1>Fleet overview</h1><p>See the devices that make up your inventory.</p></div></div><div class="metrics">'+card("Computers",all.filter(a=>["Laptop","Mac Computer","PC"].includes(a.category)).length,"Laptop, Mac and PC")+card("Monitors",all.filter(a=>a.category==="Monitor").length,"Display equipment")+card("Audio",all.filter(a=>a.category==="Audio Equipment").length,"Audio equipment")+card("Health","Unknown","No measurement evidence")+'</div><div class="fleet-layout"><section class="panel fleet-chart"><div class="panel-head"><div><h2>Device mix</h2><small>'+total+' devices · '+h(site)+'</small></div></div>'+groups.map(({category,count})=>'<div class="bar-row"><span>'+h(category)+'</span><div class="bar" aria-hidden="true"><i style="width:'+(total?count/total*100:0)+'%"></i></div><strong>'+count+'</strong></div>').join("")+(total?"":empty("No devices at this site."))+'</section><section class="panel fleet-info"><span class="component-icon">'+uiIcon("info")+'</span><h2>Health &amp; service life</h2><p>Inventory status tells you where a device stands operationally, not its physical condition.</p><div class="callout neutral">Physical health is unknown. No service-life plan has been confirmed. This demo does not estimate replacements or upgrades.</div><div class="actions"><button type="button" class="btn secondary" data-view="assets">Explore devices →</button></div></section></div>';
+
+function amount(v){return v==null?"Unknown":"USD "+Number(v).toLocaleString("en-US",{maximumFractionDigits:2});}
+function fld(label,name,value="",type="text",attrs=""){return '<label>'+h(label)+'<input name="'+h(name)+'" type="'+type+'" value="'+h(value??"")+'" '+attrs+'></label>';}
+function choice(label,name,values,current){return '<label>'+h(label)+'<select name="'+h(name)+'">'+values.map(v=>opt(v,v,current)).join("")+'</select></label>';}
+function head(title,desc,actions=""){return '<div class="section-head"><div><h1>'+h(title)+'</h1><p>'+h(desc)+'</p></div><div class="actions head-actions">'+actions+'</div></div>';}
+function section(title,body){return '<section class="panel parity-panel"><div class="panel-head"><h2>'+h(title)+'</h2></div><div class="parity-panel-body">'+body+'</div></section>';}
+function reasonField(){return '<label>Reason<textarea name="reason" required minlength="5" maxlength="500" rows="2" placeholder="Fictional operational context"></textarea></label>';}
+function checkField(label){return '<label class="verify-check"><input name="confirmed" type="checkbox" required> '+h(label)+'</label>';}
+function exportButtons(kind){return button("CSV","parity-export",kind+"-csv","secondary")+button("XLSX","parity-export",kind+"-xlsx","secondary");}
+function openParity(kind,id,key=""){
+ const a=asset(id),p=state.staff.find(x=>x.id===id),f=state.finance[id]||{},plan=M.latest(state.plans,id);
+ let title="",body="";
+ if(kind==="inspection"&&a){title="Record physical inspection";body=choice("Manual condition","condition",["Good","Fair","Degraded","Critical"],"Good")+fld("Inspection date","date",M.today(),"date","required")+'<label>Evidence / observation<textarea name="evidence" required maxlength="500" rows="3"></textarea></label>';}
+ else if(kind==="plan"&&a){title="Confirm service-life plan";body='<div class="form-grid">'+fld("Actual service start","start",plan?.start||"","date","required")+fld("Planned replacement","end",plan?.end||"","date","required")+'</div>'+reasonField()+checkField("I confirm these fictional dates. No automatic retirement.");}
+ else if(kind==="specs"&&a){title="Confirm current specifications";body='<div class="form-grid">'+fld("RAM (GB)","ram",M.gigabytes(a.ram),"number",'min="1" max="4096" step="any"')+fld("Storage (GB)","storage",M.gigabytes(a.storage),"number",'min="1" max="1000000" step="any"')+'</div>'+reasonField();}
+ else if(kind==="upgrade"&&a){title="Record component upgrade";body=choice("Component","component",["RAM","Storage","CPU","GPU","Other"],"RAM")+fld("Upgrade date","date",M.today(),"date","required")+'<div class="form-grid">'+fld("Previous specification","previous","","text",'required maxlength="100"')+fld("New specification","next","","text",'required maxlength="100"')+'</div>'+reasonField()+checkField("Actual fictional upgrade verified. Does not change specifications or service life.");}
+ else if(kind==="finance"&&a){title="Accounting inputs";body='<div class="form-grid">'+fld("Purchase date","purchased",f.purchased,"date")+fld("Cost (USD)","cost",f.cost,"number",'min="0" step="0.01"')+fld("Recorded NBV (USD)","recordedNBV",f.recordedNBV,"number",'min="0" step="0.01"')+'</div><p class="subtle">Leave unknown amounts blank, not zero. Recorded NBV is separate from estimated value and service life.</p>'+reasonField();}
+ else if(kind==="staff"&&p){title="Edit fictional staff profile";body='<div class="form-grid">'+fld("Name","name",p.name,"text",'required maxlength="80"')+fld("Role","role",p.role,"text",'required maxlength="80"')+choice("Seniority","seniority",M.seniorities,p.seniority||"Intermediate")+choice("Employment status","employment",["Active","Offboarded"],p.active===false?"Offboarded":"Active")+'</div><p class="subtle">Stable identity retained. Return all devices before offboarding.</p>'+reasonField();}
+ else if(kind==="archive"&&a){title="Archive "+a.tag;body='<p>Move an unassigned device to the session recycle bin. Pending corrections must be resolved first.</p>'+reasonField()+checkField("Confirm archive.");}
+ else if(kind==="restore"){title="Restore archived asset";body='<p>Restore the original identity after checking for collisions.</p>'+reasonField()+checkField("Confirm restore.");}
+ else if(kind==="ack"){title="Acknowledge review item";body='<p>Acknowledgement does not repair a device or approve replacement.</p>'+reasonField();}
+ else throw Error("The requested record is no longer available.");
+ $("#create-title").textContent=title;
+ $("#create-content").innerHTML='<form id="parity-form" data-kind="'+h(kind)+'" data-id="'+h(id)+'" data-key="'+h(key)+'">'+body+'<p class="error" id="parity-error" role="alert"></p><div class="actions">'+button("Cancel","close-create","","secondary")+'<button class="btn primary" type="submit">Save</button></div></form>';
+ const dlg=$("#create-dialog"),form=$("#parity-form");createOpener=rememberFocus();dlg.dataset.kind=kind;
+ $("#create-subtitle").textContent="Fictional records only. Current browser session.";
+ const actions=form.querySelector(".actions"),wrapper=document.createElement("div");wrapper.className="modal-form-body";
+ for(const child of [...form.children])if(child!==actions)wrapper.append(child);form.insertBefore(wrapper,actions);actions.classList.add("modal-form-actions");dlg.showModal();(wrapper.querySelector("input,select,textarea")||$("#create-title")).focus({preventScroll:true});
 }
+function hardwarePanel(a){
+ const c=M.condition(state,a),w=M.workload(state,a),p=M.latest(state.plans,a.id),f=M.financial(state,a);
+ return '<section class="detail-box"><div class="panel-head"><h3>Device Health &amp; Planning</h3>'+button("Inspection","parity-inspection",a.id,"secondary")+'</div><div class="spec-grid"><div><small>Memory</small><strong>'+h(a.ram||"Not recorded")+'</strong></div><div><small>Storage</small><strong>'+h(a.storage||"Not recorded")+'</strong></div><div><small>Physical condition</small><strong>'+h(c.status)+'</strong></div><div><small>Service-life plan</small><strong>'+h(p?p.end:"Not confirmed")+'</strong></div></div><p class="subtle">'+h(c.conflict?"Conflicting same-day manual evidence":c.record?(c.fresh?"Manual inspection · ":"Stale inspection · ")+c.record.date+" · "+c.record.evidence:"No inspection evidence")+'</p><div class="actions">'+button("Confirm service plan","parity-plan",a.id,"secondary")+(M.computer(a)?button("Confirm specifications","parity-specs",a.id,"secondary"):"")+'</div></section>'+
+ '<section class="detail-box"><h3>Assignment &amp; Workload</h3><div class="spec-grid"><div><small>Workload readiness</small><strong>'+h(w.status)+'</strong></div><div><small>Role</small><strong>'+h(w.role||"Not applicable")+'</strong></div><div><small>Minimum memory / storage</small><strong>'+h(w.target?w.target.ram+" / "+w.target.storage+" GB":"Not configured")+'</strong></div></div><p class="subtle">Recorded RAM/storage only; no CPU or GPU benchmark.</p></section>'+
+ '<section class="detail-box"><div class="panel-head"><h3>Accounting &amp; lifecycle</h3>'+button("Edit accounting","parity-finance",a.id,"secondary")+'</div><div class="spec-grid"><div><small>Cost</small><strong>'+h(amount(f.cost))+'</strong></div><div><small>NBV · '+h(f.nbvSource)+'</small><strong>'+h(amount(f.nbv))+'</strong></div><div><small>Policy age</small><strong>'+h(f.aging)+'</strong></div><div><small>Purchase date</small><strong>'+h(f.purchased||"Unknown")+'</strong></div></div><p class="subtle">Accounting, policy aging and confirmed replacement are independent.</p></section>';
+}
+function upgradesPanel(a){
+ const rs=state.upgrades.filter(x=>x.assetId===a.id);
+ return '<section class="detail-box"><div class="panel-head"><h3>Component upgrades</h3>'+(M.computer(a)?button("Record upgrade","parity-upgrade",a.id,"secondary"):"")+'</div>'+(rs.length?table(["Component","Date","Previous","New","Reason"],rs.map(x=>row([h(x.component),h(x.date),h(x.previous),h(x.next),h(x.reason)]))):empty("No recorded upgrades."))+'<p class="subtle">Append-only history. Confirm current specifications separately. Photos unavailable.</p></section>';
+}
+function fleetView(){
+ const rs=M.fleetRows(state,site),computers=rs.filter(r=>M.computer(r.asset)),review=rs.flatMap(r=>r.alerts).filter(x=>!x.acknowledged);
+ return head("Fleet Intelligence","Manual condition, workload readiness and explicitly confirmed plans.")+
+ '<div class="metrics">'+card("Operational fleet",rs.length,"Retired devices excluded")+card("Condition unknown",rs.filter(x=>x.condition.status==="Unknown").length,"Missing, stale or conflicting evidence")+card("Workload review",computers.filter(x=>x.workload.status==="Review required").length,"Computing devices only")+card("Open review items",review.length,"Explicit acknowledgement")+'</div>'+
+ section("Device review",rs.length?table(["Device","Condition","Workload","Confirmed replacement","Review"],rs.map(r=>row([button(r.asset.tag+" · "+r.asset.name,"detail",r.asset.id,"ghost"),h(r.condition.status),h(r.workload.status),h(r.plan?.end||"Not confirmed"),h(r.alerts.filter(x=>!x.acknowledged).length)]))):empty("No operational devices."))+
+ section("Planning boundaries",'<p class="subtle">Manual condition is subjective. No diagnostic score, automatic EOL extension or purchase recommendation. Workload uses configured RAM/storage thresholds only.</p>');
+}
+function inventoryReportView(){
+ const rs=state.assets.filter(inSite),groups=M.categories.map(c=>({c,items:rs.filter(a=>a.category===c)}));
+ return head("Inventory","Site inventory and category-level status distribution.",exportButtons("inventory"))+
+ '<div class="metrics">'+card("Inventory",rs.length,"All tracked status groups")+card("Available",rs.filter(a=>a.status==="Available").length,"Unassigned")+card("In repair",rs.filter(a=>a.status==="In Repair").length,"Custody may remain assigned")+card("Retired",rs.filter(a=>a.status==="Retired").length,"Not in operational fleet")+'</div>'+
+ section("Inventory by category",table(["Category","Total",...M.statuses],groups.map(g=>row([h(g.c),g.items.length,...M.statuses.map(s=>g.items.filter(a=>a.status===s).length)]))))+
+ section("Age review",rs.length?table(["Device","Site","Status","Purchase date","Policy age"],rs.map(a=>{const f=M.financial(state,a);return row([button(a.tag,"detail",a.id,"ghost"),h(a.site),pill(a.status),h(f.purchased||"Unknown"),h(f.aging)])})):empty("No assets."));
+}
+function capexRows(){return state.assets.filter(inSite).filter(a=>a.status!=="Retired").map(a=>M.financial(state,a));}
+function capexView(){
+ const rs=capexRows(),known=rs.filter(r=>r.nbv!==null),cost=rs.filter(r=>r.cost!==null);
+ return head("CapEx","Fictional USD accounting. Recorded NBV takes precedence over the illustrative straight-line estimate.",exportButtons("capex"))+
+ '<div class="metrics">'+card("Known cost",amount(cost.reduce((s,r)=>s+r.cost,0)),cost.length+" recorded costs")+card("Known NBV",amount(known.reduce((s,r)=>s+r.nbv,0)),known.length+" known values")+card("Unknown NBV",rs.length-known.length,"Excluded from known totals")+card("Zero NBV",known.filter(r=>r.nbv===0).length,"Unknown is not zero")+'</div>'+
+ section("Operational asset ledger",rs.length?table(["Asset","Category / site","Cost","Book years","Estimated NBV","Recorded NBV","Effective NBV",""],rs.map(r=>row([button(r.tag,"detail",r.assetId,"ghost"),h(r.category+" · "+r.site),h(amount(r.cost)),h(r.bookYears??"Unknown"),h(amount(r.estimatedNBV)),h(amount(r.recordedNBV)),h(amount(r.nbv))+'<small>'+h(r.nbvSource)+'</small>',button("Edit","parity-finance",r.assetId,"secondary")]))):empty("No operational assets."))+
+ '<p class="callout neutral">Illustrative policy, not an accounting ledger. Retired assets excluded from this operational report. Confirmed replacement dates do not alter NBV.</p>';
+}
+function settingsView(){
+ const p=state.policy,r=p.roles[policyRole]?.[policySeniority]||{ram:8,storage:256},life=p.lifecycle[policyCategory];
+ return head("Settings","Configurable fictional planning thresholds. Global across demo sites.")+
+ section("Workload policy &amp; lifecycle defaults",'<form id="policy-form"><div class="form-grid">'+choice("Existing role","policyRole",Object.keys(p.roles),policyRole)+choice("Seniority","policySeniority",M.seniorities,policySeniority)+fld("Custom role (optional)","customRole","","text",'maxlength="80"')+fld("Minimum RAM (GB)","ram",r.ram,"number",'required min="1" max="4096"')+fld("Minimum storage (GB)","storage",r.storage,"number",'required min="1" max="1000000"')+fld("Inspection interval (days)","reviewDays",p.reviewDays,"number",'required min="1" max="3650"')+choice("Lifecycle category","policyCategory",M.categories,policyCategory)+fld("Book years","bookYears",life.bookYears,"number",'required min="1" max="30"')+fld("Lifecycle years","lifeYears",life.lifeYears,"number",'required min="1" max="30"')+'</div><p class="subtle">Changing defaults never rewrites approved dates or historical observations. Save before switching policy selectors.</p><p class="error" id="policy-error" role="alert"></p><button type="submit" class="btn primary">Save policy</button></form>');
+}
+function recycleView(){
+ const rs=state.recycle.filter(x=>inSite(x.asset));
+ return head("Recycle Bin","Session-only archive and restore with original identity.")+
+ section("Archived assets",rs.length?table(["Asset","Site","Archived","Reason",""],rs.map(x=>row([h(x.asset.tag+" · "+x.asset.name),h(x.asset.site),h(time(x.at)),h(x.reason),button("Restore","parity-restore",x.asset.id,"secondary")]))):empty("Recycle bin is empty."));
+}
+function alertsView(){
+ const rs=M.fleetRows(state,site).flatMap(r=>r.alerts);
+ return head("Notification Center","Derived review items; acknowledgement is not resolution.")+
+ section("Review queue",rs.length?table(["Asset","Review item","State",""],rs.map(x=>row([button(x.tag,"detail",x.assetId,"ghost"),h(x.label),h(x.acknowledged?"Acknowledged":"Open"),x.acknowledged?"":'<button type="button" class="btn secondary" data-action="parity-ack" data-id="'+h(x.assetId)+'" data-key="'+h(x.key)+'">Acknowledge</button>']))):empty("No active evidence-based review items."));
+}
+function exportParity(id){
+ const [kind,format]=id.split("-");let headers,rows;
+ if(kind==="assets"){headers=["Tag","Name","Category","Site","Status","Assigned user","RAM","Storage"];rows=state.assets.filter(inSite).filter(a=>(assetStatus==="All"||a.status===assetStatus)&&(assetCategory==="All"||a.category===assetCategory)&&matches(a.tag,a.name,a.category,a.site,a.status,staffName(a.staffId))).map(a=>[a.tag,a.name,a.category,a.site,a.status,staffName(a.staffId),a.ram,a.storage]);}
+ else if(kind==="staff"){headers=["ID","Name","Email","Role","Seniority","Site","Status","Assigned devices"];rows=state.staff.filter(inSite).filter(p=>matches(p.name,p.email,p.role,p.site)).map(p=>[p.id,p.name,p.email,p.role,p.seniority,p.site,p.active===false?"Offboarded":"Active",state.assets.filter(a=>a.staffId===p.id).length]);}
+ else if(kind==="inventory"){headers=["Tag","Name","Category","Site","Status","Purchase date","Policy age"];rows=state.assets.filter(inSite).map(a=>{const f=M.financial(state,a);return [a.tag,a.name,a.category,a.site,a.status,f.purchased,f.aging]});}
+ else if(kind==="capex"){headers=["Tag","Category","Site","Status","Cost USD","Book years","Estimated NBV USD","Recorded NBV USD","Effective NBV USD","NBV source"];rows=capexRows().map(r=>[r.tag,r.category,r.site,r.status,r.cost,r.bookYears,r.estimatedNBV,r.recordedNBV,r.nbv,r.nbvSource]);}
+ else return;
+ if(!rows.length){showFeedback("No matching records to export.");return;}
+ DemoExport.download("synthetic-"+kind+"."+format,[headers,...rows],format);showFeedback("Exported "+rows.length+" fictional records from the displayed scope.");
+}
+
 function updateDetailTab(){
  document.querySelectorAll("[data-detail-panel]").forEach(p=>p.hidden=p.dataset.detailPanel!==detailTab);
  document.querySelectorAll('[data-action="detail-tab"]').forEach(b=>{const active=b.dataset.id===detailTab;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active));});
@@ -658,15 +741,15 @@ function renderDetail(){
  const a=asset(selected);if(!a){selected=null;if(dlg.open)dlg.close();return;}
  const s=state.staff.find(s=>s.id===a.staffId),events=state.events.filter(e=>e.assetId===a.id);
  const overview='<section class="detail-box"><div class="panel-head"><h3>Who uses this device?</h3>'+button("Edit","detail-tab","edit","secondary")+'</div><div class="profile-owner"><span class="avatar" aria-hidden="true">'+h(s?initials(s.name):"—")+'</span><div><strong>'+h(staffName(a.staffId))+'</strong><small>'+h(s?.email||"No staff member assigned")+'</small></div></div><div class="profile-summary"><div><small>Role</small><strong>'+h(s?.role||"Not assigned")+'</strong></div><div><small>Location</small><strong>'+h(a.site)+'</strong></div></div>'+(a.directoryOwned?'<p class="callout neutral">Directory-owned assignment. Reference corrections cannot replace linked staff or site.</p>':"")+'</section>'+
- '<section class="detail-box"><h3>Device specifications &amp; condition</h3><div class="spec-grid"><div><small>Memory</small><strong>'+h(a.ram||"Not recorded")+'</strong></div><div><small>Storage</small><strong>'+h(a.storage||"Not recorded")+'</strong></div><div><small>Physical condition</small><strong>Unknown</strong></div><div><small>Service-life plan</small><strong>Not confirmed</strong></div></div><div class="profile-evidence"><span class="event-icon">'+uiIcon("info")+'</span><span>No measured health or approved service-life evidence in this demo.</span></div></section>'+
+ hardwarePanel(a)+
  '<section class="detail-box"><div class="panel-head"><div><h3>Recent journal</h3><small>'+events.length+' recorded events</small></div>'+button("View journal","detail-tab","journal","secondary")+'</div>'+(events.length?'<div class="journal-preview-list">'+events.slice(0,2).map(recentJournalPreview).join("")+'</div>':empty("No recorded activity."))+'</section>';
- const edit='<section class="detail-box"><h3>Edit device information</h3><p class="detail-section-copy">Update the device details and confirm any changes to its assignment or status.</p><form id="edit-form">'+requestHint("edit",a.id)+'<fieldset class="edit-form-group"><legend>Device and assignment</legend><div class="form-grid"><label>Device name<input name="name" required maxlength="100" value="'+h(a.name)+'"></label><label>Category<select name="category">'+M.categories.map(c=>opt(c,c,a.category)).join("")+'</select></label><label>Site<select name="site">'+siteOptions(a.site)+'</select></label><label>Assigned user<select name="staffId">'+opt("","Unassigned",a.staffId)+state.staff.map(p=>opt(p.id,p.name+" · "+p.site,a.staffId)).join("")+'</select></label><label>Status<select name="status">'+M.statuses.map(v=>opt(v,v,a.status)).join("")+'</select></label></div></fieldset><p class="subtle">Confirm the actual site and assignment. Required checks appear when relevant fields change.</p><div data-evidence></div><p id="edit-error" class="error" role="alert"></p><div class="actions"><button type="submit" class="btn primary">Save changes</button></div></form><small>Changes are recorded automatically.</small></section>';
- const journal='<section class="detail-box journal-box"><div class="panel-head"><div><h3>Device journal</h3><small>'+events.length+' recorded events</small></div></div><details class="note-compose"><summary>Write a note</summary><form id="note-form">'+requestHint("note",a.id)+'<div class="form-grid"><label>Scope<select name="scope" required><option>Device</option>'+(s?'<option>Assignment</option>':"")+'</select></label><label>Session<input name="session" placeholder="Monthly inspection" required maxlength="80"></label></div><label>Note<textarea name="detail" rows="3" required maxlength="1000" placeholder="Use fictional information only"></textarea></label><p id="detail-error" role="alert" class="error"></p><div class="actions"><button type="submit" class="btn primary">Save note</button></div></form></details><div class="tabs">'+["All","Note","Change","Created","Review"].map(k=>button(k==="Note"?"Notes":k==="Change"?"Changes":k,"journal-filter",k,k===journalFilter?"active":"secondary")).join("")+'</div><div class="journal-timeline">'+events.map(e=>'<div data-journal-kind="'+h(eventKind(e))+'">'+eventCard(e)+'</div>').join("")+'<div id="journal-filter-empty">'+empty("No events match this filter.")+'</div></div></section>';
+ const edit='<section class="detail-box"><h3>Edit device information</h3><p class="detail-section-copy">Update the device details and confirm any changes to its assignment or status.</p><form id="edit-form">'+requestHint("edit",a.id)+'<fieldset class="edit-form-group"><legend>Device and assignment</legend><div class="form-grid"><label>Device name<input name="name" required maxlength="100" value="'+h(a.name)+'"></label><label>Category<select name="category">'+M.categories.map(c=>opt(c,c,a.category)).join("")+'</select></label><label>Site<select name="site">'+siteOptions(a.site)+'</select></label><label>Assigned user<select name="staffId">'+opt("","Unassigned",a.staffId)+state.staff.filter(p=>p.active!==false).map(p=>opt(p.id,p.name+" · "+p.site,a.staffId)).join("")+'</select></label><label>Status<select name="status">'+M.statuses.map(v=>opt(v,v,a.status)).join("")+'</select></label></div></fieldset><p class="subtle">Confirm the actual site and assignment. Required checks appear when relevant fields change.</p><div data-evidence></div><p id="edit-error" class="error" role="alert"></p><div class="actions"><button type="submit" class="btn primary">Save changes</button></div></form><small>Changes are recorded automatically.</small><div class="actions">'+button("Archive device","parity-archive",a.id,"secondary")+'</div></section>';
+ const journal='<section class="detail-box journal-box"><div class="panel-head"><div><h3>Device journal</h3><small>'+events.length+' recorded events</small></div></div><details class="note-compose"><summary>Write a note</summary><form id="note-form">'+requestHint("note",a.id)+'<div class="form-grid"><label>Scope<select name="scope" required><option>Device</option>'+(s?'<option>Assignment</option>':"")+'</select></label><label>Session<input name="session" placeholder="Monthly inspection" required maxlength="80"></label></div><label>Note<textarea name="detail" rows="3" required maxlength="1000" placeholder="Use fictional information only"></textarea></label><p id="detail-error" role="alert" class="error"></p><div class="actions"><button type="submit" class="btn primary">Save note</button></div></form></details><div class="tabs">'+["All","Note","Change","Created","Review"].map(k=>button(k==="Note"?"Notes":k==="Change"?"Changes":k,"journal-filter",k,k===journalFilter?"active":"secondary")).join("")+'</div><div class="journal-timeline">'+events.map(e=>'<div data-journal-kind="'+h(eventKind(e))+'">'+eventCard(e)+'</div>').join("")+'<div id="journal-filter-empty">'+empty("No events match this filter.")+'</div></div></section>'+upgradesPanel(a);
  $("#detail-content").innerHTML='<div class="detail-header"><div class="detail-title"><div class="detail-identity"><span class="device-icon">'+uiIcon(a.category)+'</span><div><span class="mono">'+h(a.tag)+' · '+h(a.category)+'</span><h2 id="detail-title">'+h(a.name)+'</h2><div class="detail-meta">'+pill(a.status)+'<small>'+h(a.site)+'</small></div></div></div>'+button("Close","close","","secondary")+'</div><div class="tabs detail-tabs">'+[["overview","Overview"],["edit","Edit details"],["journal","Journal ("+events.length+")"]].map(([k,label])=>button(label,"detail-tab",k,k===detailTab?"active":"secondary")).join("")+'</div></div><div id="detail-feedback" class="action-feedback detail-feedback" role="status" hidden></div><div class="detail-body"><div data-detail-panel="overview">'+overview+'</div><div data-detail-panel="edit">'+edit+'</div><div data-detail-panel="journal">'+journal+'</div></div>';
  refreshEvidence($("#edit-form"));updateDetailTab();updateJournalFilter();
  if(!dlg.open){dlg.showModal();dlg.querySelector(".detail-title>.btn")?.focus({preventScroll:true});}
 }
-function reset(sample){businessGuide=null;continuousWorkday=false;pausedWorkdayGuide=null;completedCases.clear();state=M.create(sample);workdayStart={report:M.operationalReport(state,"All sites"),staffCount:state.staff.length,eventIds:new Set(state.events.map(e=>e.id))};view="assets";selected=null;site="All sites";query="";queueFilter="All";journalFilter="All";activityFilter="All";assetStatus="All";assetCategory="All";reconcileKind="All";detailTab="overview";render()}
+function reset(sample){businessGuide=null;continuousWorkday=false;pausedWorkdayGuide=null;completedCases.clear();state=M.create(sample);policyRole="Designer";policySeniority="Intermediate";policyCategory="Laptop";workdayStart={report:M.operationalReport(state,"All sites"),staffCount:state.staff.length,eventIds:new Set(state.events.map(e=>e.id))};view="assets";selected=null;site="All sites";query="";queueFilter="All";journalFilter="All";activityFilter="All";assetStatus="All";assetCategory="All";reconcileKind="All";detailTab="overview";render()}
 function exportSummary(){const report={demo:true,generatedAt:new Date().toISOString(),site,scope:"All inventory at selected actual site, independent of search",assets:state.assets.filter(inSite).map(a=>({tag:a.tag,device:a.name,category:a.category,status:a.status,site:a.site,assignedUser:staffName(a.staffId)}))};const blob=new Blob([JSON.stringify(report,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="synthetic-asset-summary.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 document.addEventListener("click",e=>{
  const b=e.target.closest("button");if(!b)return;
@@ -674,6 +757,7 @@ document.addEventListener("click",e=>{
  if(!a&&!b.dataset.view)return;error="";
  try{
  if(b.dataset.view){view=b.dataset.view;query="";selected=null;render();return;}
+ if(a?.startsWith("parity-")){if(a==="parity-export"){exportParity(id);return;}openParity(a.slice(7),id,b.dataset.key||"");return;}
  switch(a){
  case "guide-workday":startWorkday();return;
  case "guide-pause":pauseWorkday();return;
@@ -710,6 +794,25 @@ document.addEventListener("click",e=>{
  }catch(err){error=err.message;render()}
 });
 document.addEventListener("submit",e=>{
+ if(e.target.id==="policy-form"||e.target.id==="parity-form"){
+  e.preventDefault();const form=e.target,kind=form.dataset.kind,id=form.dataset.id,data=Object.fromEntries(new FormData(form));data.confirmed=data.confirmed==="on";
+  try{
+    if(form.id==="policy-form"){M.updatePolicy(state,{...data,role:data.customRole.trim()||data.policyRole,seniority:data.policySeniority,category:data.policyCategory});policyRole=data.customRole.trim()||data.policyRole;render();showFeedback("Demo policy saved.");return;}
+    const editDraft=captureDraft("edit-form"),noteDraft=captureDraft("note-form");
+    if(kind==="inspection")M.recordInspection(state,id,data);
+    else if(kind==="plan")M.savePlan(state,id,data);
+    else if(kind==="specs")M.saveSpecs(state,id,data);
+    else if(kind==="upgrade")M.addUpgrade(state,id,data);
+    else if(kind==="finance")M.saveFinance(state,id,data);
+    else if(kind==="staff")M.setStaff(state,id,{...data,active:data.employment==="Active"});
+    else if(kind==="archive"){if(!data.confirmed)throw Error("Confirm archive.");M.archiveAsset(state,id,data.reason);selected=null;}
+    else if(kind==="restore"){if(!data.confirmed)throw Error("Confirm restore.");M.restoreAsset(state,id,data.reason);}
+    else if(kind==="ack")M.acknowledge(state,id,form.dataset.key,data.reason);
+    else throw Error("Unknown action.");
+    $("#create-dialog").close();render();if(selected){restoreDraft("edit-form",editDraft);restoreDraft("note-form",noteDraft);}showFeedback("Fictional record updated.");
+  }catch(err){const node=$(form.id==="policy-form"?"#policy-error":"#parity-error");if(node)node.textContent=err.message;else{error=err.message;$("#notice").textContent=error;}}
+  return;
+ }
  if(!["edit-form","note-form","create-form","review-form","correction-form"].includes(e.target.id))return;e.preventDefault();error="";
  if(e.target.id==="correction-form"){
    try{const editDraft=captureDraft("edit-form"),noteDraft=captureDraft("note-form");const data=Object.fromEntries(new FormData(e.target));M.correctNote(state,selected,e.target.dataset.id,data.detail);$("#create-dialog").close();journalFilter="Note";detailTab="journal";render();restoreDraft("edit-form",editDraft);restoreDraft("note-form",noteDraft);showFeedback("Correction added. The original note is retained.");}
@@ -750,13 +853,17 @@ document.addEventListener("submit",e=>{
  catch(err){error=err.message;$(e.target.id==="edit-form"?"#edit-error":"#detail-error").textContent=error;}
 });
 document.addEventListener("change",e=>{
+ if(e.target.closest("form")?.id==="policy-form"&&["policyRole","policySeniority","policyCategory"].includes(e.target.name)){
+  const f=e.target.closest("form");policyRole=f.elements.policyRole.value;policySeniority=f.elements.policySeniority.value;policyCategory=f.elements.policyCategory.value;
+  const r=state.policy.roles[policyRole][policySeniority],p=state.policy.lifecycle[policyCategory];f.elements.ram.value=r.ram;f.elements.storage.value=r.storage;f.elements.bookYears.value=p.bookYears;f.elements.lifeYears.value=p.lifeYears;return;
+ }
  const filterName=e.target.dataset.filter;
  if(filterName){if(filterName==="asset-status")assetStatus=e.target.value;else if(filterName==="asset-category")assetCategory=e.target.value;else if(filterName==="reconcile-kind")reconcileKind=e.target.value;render();return;}
  const form=e.target.closest("form");
  if(form?.id==="note-form"&&e.target.name==="scope"&&e.target.value&&$("#detail-error").textContent==="Assignment context changed. Choose the note scope again before saving.")$("#detail-error").textContent="";
  if(form&&["edit-form","create-form"].includes(form.id)&&["staffId","status","site","category"].includes(e.target.name)){syncAssignment(form,e.target.name);refreshEvidence(form);}
 });
-$("#search").addEventListener("input",e=>{query=e.target.value;updateGuideMilestones();$("#workspace").innerHTML=({overview:overviewView,assets:assetsView,staff:staffView,reconcile:reconcileView,queue:queueView,activity:activityView,fleet:fleetView,report:reportView}[view])();renderBusinessGuide()});
+$("#search").addEventListener("input",e=>{query=e.target.value;updateGuideMilestones();$("#workspace").innerHTML=({overview:overviewView,assets:assetsView,staff:staffView,reconcile:reconcileView,queue:queueView,activity:activityView,fleet:fleetView,report:reportView,inventory:inventoryReportView,capex:capexView,settings:settingsView,recycle:recycleView,alerts:alertsView}[view])();renderBusinessGuide()});
 $("#site").addEventListener("change",e=>{site=e.target.value;render()});
 $("#create-dialog").addEventListener("close",()=>{if($("#create-dialog").open)return;const saved=createOpener;createOpener=null;restoreFocus(saved,$("#detail").open?$("#detail").querySelector('.detail-tabs .btn.active'):$("#workspace"));});
 $("#detail").addEventListener("close",()=>{if($("#detail").open)return;selected=null;error="";clearTimeout(detailFeedbackTimer);const saved=detailOpener;detailOpener=null;updateGuideMilestones();renderBusinessGuide();restoreFocus(saved,$("#workspace"));});
