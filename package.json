@@ -1,0 +1,8 @@
+{
+  "name": "it-asset-master-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:demo": "esbuild src/demo_entry.mjs --bundle --format=iife --platform=browser --target=es2020 --alias:node:crypto=./src/lib/shims/node_crypto.mjs --alias:node:zlib=./src/lib/shims/node_zlib.mjs --outfile=legacy/js/demo_backend.js"
+  }
+}
