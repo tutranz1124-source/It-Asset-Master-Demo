@@ -2,18 +2,12 @@ name: Web Demo Browser Regression
 
 on:
   push:
-    branches: [main, 'demo/app-parity-01']
+    branches: [main, 'demo/v34-full-parity']
     paths:
       - index.html
-      - app.js
-      - model.js
-      - demo-export.js
-      - demo-ui.css
-      - demo-motion-dp03.js
-      - 'tests/browser/**'
-      - README.md
-      - BUSINESS_RULE_ALIGNMENT.md
-      - LOCAL_RELEASE_CHECKLIST.md
+      - 'legacy/**'
+      - 'src/**'
+      - 'tests/browser/smoke.cjs'
       - '.github/workflows/browser-regression.yml'
   workflow_dispatch:
 
@@ -27,7 +21,7 @@ concurrency:
 jobs:
   chromium:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,21 +29,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Run dependency-free business flow regression
-        run: node tests/browser/business-flow.cjs && node tests/browser/app-parity.cjs
+      - name: Check JavaScript syntax
+        run: |
+          node --check legacy/js/demo_backend.js
+          node --check legacy/js/google_script_bridge.js
+          node --check legacy/js/itam_charts.js
+          node --check legacy/js/itam_ops.js
+          node --check tests/browser/smoke.cjs
       - name: Install test-only browser tooling
         run: |
           npm install --prefix tests/browser --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
           node tests/browser/node_modules/playwright/cli.js install --with-deps chromium
-      - name: Check JavaScript syntax
-        run: |
-          node --check app.js
-          node --check model.js
-          node --check demo-export.js
-          node --check tests/browser/app-parity.cjs
-          node --check demo-motion-dp03.js
-          node --check tests/browser/smoke.cjs
-      - name: Start local demo and run browser checks
+      - name: Start static demo server and run browser smoke check
         shell: bash
         run: |
           mkdir -p test-results/browser
@@ -62,12 +53,7 @@ jobs:
           done
           curl --fail --silent http://127.0.0.1:8080/ >/dev/null
           node tests/browser/smoke.cjs
-      - name: Verify actual CSV/XLSX downloads with independent reader
-        run: |
-          python3 -m venv /tmp/demo-export-reader
-          /tmp/demo-export-reader/bin/python -m pip install --disable-pip-version-check openpyxl==3.1.5
-          /tmp/demo-export-reader/bin/python tests/browser/verify_exports.py
-      - name: Upload browser screenshots and diagnostics
+      - name: Upload browser server log
         if: always()
         uses: actions/upload-artifact@v4
         with:

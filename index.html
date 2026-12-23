@@ -1559,7 +1559,7 @@
               <option value="Japan">🗼 Japan</option>
               <option value="Korea">🇰🇷 Korea</option>
               <option value="Viet Nam">🇻🇳 Viet Nam</option>
-              <option value="Mexico">🌮 Mexico</option>
+              <option value="Demo Office B">Demo Office B</option>
             </select>
           </div>
 
@@ -1840,7 +1840,7 @@
           <i data-lucide="filter" class="w-3.5 h-3.5 text-slate-400"></i>
           <span>Filters</span>
         </div>
-        <div id="fleetFilterContext" class="text-[11px] text-slate-600">Vietnam · Focused hardware; history: last 3 months</div>
+        <div id="fleetFilterContext" class="text-[11px] text-slate-600">All Sites · Focused hardware; history: last 3 months</div>
       </div>
 
       <!-- Filter Controls Grid -->
@@ -1849,8 +1849,7 @@
         <div class="space-y-1">
           <label for="fleetFilterSite" class="block text-[11px] font-semibold text-slate-600">Site</label>
           <select id="fleetFilterSite" onchange="applyFleetFilters()" class="w-full text-xs font-medium border border-slate-200 rounded-xl px-2.5 py-1.5 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-500">
-            <option value="Ho Chi Minh" selected>Vietnam (Ho Chi Minh)</option>
-            <option value="">All Sites</option>
+            <option value="" selected>All Sites</option>
           </select>
         </div>
 
@@ -2792,7 +2791,7 @@ window.PortalUtils = (function () {
     'Seoul': 'Korea',
 
     // 7. Viet Nam
-    'Ho Chi Minh': 'Viet Nam',
+    'Demo Office A': 'Viet Nam',
     'Viet Nam': 'Viet Nam',
     'Vietnam': 'Viet Nam',
 
@@ -2811,7 +2810,7 @@ window.PortalUtils = (function () {
     { id: 'ANZ', name: 'ANZ (Australia & New Zealand)', hubs: ['Auckland', 'Christchurch', 'Nelson', 'New Zealand', 'Sydney'] },
     { id: 'Japan', name: 'Japan', hubs: ['Tokyo'] },
     { id: 'Korea', name: 'Korea', hubs: ['Korea'] },
-    { id: 'Viet Nam', name: 'Viet Nam', hubs: ['Ho Chi Minh'] },
+    { id: 'Viet Nam', name: 'Viet Nam', hubs: ['Demo Office A'] },
     { id: 'Mexico', name: 'Mexico', hubs: ['Mexico', 'Mexico City'] },
     { id: 'Global', name: 'Global', hubs: ['Global'] }
   ];
@@ -8223,7 +8222,7 @@ window.PortalUtils = (function () {
         return renderSelectField(label, col, val, masterStatuses?.length ? masterStatuses : ['In Service', 'In Stock', 'Under Repair', 'Retired', 'Disposed', 'Lost']);
       }
       if (l === 'site' || (l.includes('site') && !l.includes('website') && !l.includes('location'))) {
-        return renderSelectField(label, col, val, masterSites?.length ? masterSites : ['Nelson', 'Ho Chi Minh', 'North America', 'Berlin', 'Barcelona', 'London', 'Mexico', 'Singapore', 'Sydney', 'Tokyo', 'Remote / Home based']);
+        return renderSelectField(label, col, val, masterSites?.length ? masterSites : ['Nelson', 'Demo Office A', 'North America', 'Berlin', 'Barcelona', 'London', 'Mexico', 'Singapore', 'Sydney', 'Tokyo', 'Remote / Home based']);
       }
       if (l.includes('category')) {
         return renderSelectField(label, col, val, masterCategories?.length ? masterCategories : ['Mac Devices', 'Laptop', 'Notebook', 'PC Computer', 'Monitor', 'Accessories', 'General']);
@@ -20671,7 +20670,7 @@ window.PortalUtils = (function () {
 
     const AT_FIXED_FIELD_OPTIONS = [
       { key: 'Status', label: 'Status', suggestions: ['In Service', 'Available / In Storage', 'Disposed / Written Off', 'In Repair', 'Pending Check-in', 'Lost / Stolen', 'Archived'] },
-      { key: 'Site', label: 'Site', suggestions: ['Nelson', 'Ho Chi Minh', 'North America', 'Berlin', 'Barcelona', 'London', 'Mexico', 'Singapore', 'Sydney', 'Tokyo', 'Remote / Home based'] },
+      { key: 'Site', label: 'Site', suggestions: ['Demo Office A', 'Demo Office B', 'Demo Office C', 'Remote Hub'] },
       { key: 'Location', label: 'Location', suggestions: ['IT Storage', 'Main Floor', 'Floor 1', 'Floor 2', 'Floor 3', 'Server Room', 'Desk', 'Meeting Room', 'Warehouse Rack', 'Home Office'] },
       { key: 'Department', label: 'Department', suggestions: ['Engineering', 'Product', 'Design', 'Marketing', 'Sales', 'Finance', 'People & Culture', 'Operations', 'Executive'] },
       { key: 'Category', label: 'Category', suggestions: ['Laptops', 'Monitors', 'Peripherals', 'Mobile Devices', 'Network / Server', 'Audio / Visual'] },
@@ -27049,7 +27048,7 @@ window.PortalUtils = (function () {
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
           <div class="bg-white p-2.5 rounded-lg border border-slate-200/80 shadow-2xs">
             <div class="text-[10px] text-slate-400 font-semibold uppercase">Office Site (from Asset)</div>
-            <div id="lblFormerEmployeeSite" class="font-bold text-slate-800 text-xs mt-0.5 truncate">Ho Chi Minh</div>
+            <div id="lblFormerEmployeeSite" class="font-bold text-slate-800 text-xs mt-0.5 truncate">Demo Office A</div>
           </div>
           <div class="bg-white p-2.5 rounded-lg border border-slate-200/80 shadow-2xs">
             <div class="text-[10px] text-slate-400 font-semibold uppercase">Employment Status</div>
@@ -28181,7 +28180,7 @@ window.PortalUtils = (function () {
         { id: 'Japan', label: '🗼 Japan' },
         { id: 'Korea', label: '🇰🇷 Korea' },
         { id: 'Viet Nam', label: '🇻🇳 Viet Nam' },
-        { id: 'Mexico', label: '🌮 Mexico' }
+        { id: 'Demo Office B', label: 'Demo Office B' }
       ];
       syncStaffFilterOptions(selRegion, [
         option('', 'All Regions'),
@@ -29226,7 +29225,7 @@ window.PortalUtils = (function () {
             <button type="button" data-first="${escapeHtml(u.key)}" onclick="openFormerEmployeeModal(this.dataset.first)" class="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-2xs active:scale-95 cursor-pointer" title="Reconcile as former employee (Offboard profile, clear assignment, update notes)">
               <i data-lucide="user-minus" class="w-3.5 h-3.5 text-rose-600"></i> Former Employee
             </button>
-            <button type="button" data-first="${escapeHtml(u.email)}" data-second="${escapeHtml(u.name || u.rawUser)}" data-third="${escapeHtml(u.site || 'Ho Chi Minh')}" onclick="openCreateProfileForUnlinkedUser(this.dataset.first, this.dataset.second, this.dataset.third)" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:scale-95 cursor-pointer">
+            <button type="button" data-first="${escapeHtml(u.email)}" data-second="${escapeHtml(u.name || u.rawUser)}" data-third="${escapeHtml(u.site || 'Demo Office A')}" onclick="openCreateProfileForUnlinkedUser(this.dataset.first, this.dataset.second, this.dataset.third)" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:scale-95 cursor-pointer">
               <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Create Profile
             </button>
           </div>
@@ -29268,7 +29267,7 @@ window.PortalUtils = (function () {
     const lblAssetCount = document.getElementById('lblFormerEmployeeAssetCount');
     const containerTags = document.getElementById('containerFormerEmployeeAssetTags');
 
-    const inheritedSite = user.site || (user.sites && user.sites[0]) || 'Ho Chi Minh';
+    const inheritedSite = user.site || (user.sites && user.sites[0]) || 'Demo Office A';
     if (inpName) inpName.value = user.name || user.rawUser || '';
     if (inpEmail) inpEmail.value = user.email || '';
     if (lblSite) lblSite.innerText = inheritedSite;
@@ -29322,7 +29321,7 @@ window.PortalUtils = (function () {
     const formerName = (inpName ? inpName.value : '').trim();
     const formerEmail = (inpEmail ? inpEmail.value : '').trim() || currentFormerEmployeeUser.email;
     const reason = (inpReason ? inpReason.value : '').trim() || 'Former employee — no longer employed by the company.';
-    const inheritedSite = currentFormerEmployeeUser.site || (currentFormerEmployeeUser.sites && currentFormerEmployeeUser.sites[0]) || 'Ho Chi Minh';
+    const inheritedSite = currentFormerEmployeeUser.site || (currentFormerEmployeeUser.sites && currentFormerEmployeeUser.sites[0]) || 'Demo Office A';
 
     if (!formerName) {
       alert('Please enter the former employee full name.');
@@ -30233,7 +30232,7 @@ window.PortalUtils = (function () {
         }
       });
       selSite.innerHTML = html;
-      selSite.value = (currentSite && currentSite.trim()) ? currentSite.trim() : 'Ho Chi Minh';
+      selSite.value = (currentSite && currentSite.trim()) ? currentSite.trim() : 'Demo Office A';
     }
 
     const agreementTypes = [
@@ -30383,7 +30382,7 @@ window.PortalUtils = (function () {
     currentEditingStaffId = null;
     currentEditingRowNumber = 0;
 
-    populateStaffModalDropdowns(initialData.site || 'Ho Chi Minh', initialData.status || 'Active', initialData.employmentType || '');
+    populateStaffModalDropdowns(initialData.site || 'Demo Office A', initialData.status || 'Active', initialData.employmentType || '');
 
     const titleEl = document.getElementById('lblEditStaffModalTitle');
     if (titleEl) titleEl.innerText = 'Create Staff Profile';
@@ -30424,7 +30423,7 @@ window.PortalUtils = (function () {
     if (inputSeniority) inputSeniority.value = initialData.seniority || '';
 
     const selSite = document.getElementById('selStaffSite');
-    if (selSite) selSite.value = initialData.site || 'Ho Chi Minh';
+    if (selSite) selSite.value = initialData.site || 'Demo Office A';
 
     const selWorkMode = document.getElementById('selStaffWorkMode');
     if (selWorkMode) selWorkMode.value = initialData.workMode || 'Office';
@@ -30540,7 +30539,7 @@ window.PortalUtils = (function () {
     }
     currentEditingRowNumber = targetRowNumber;
 
-    populateStaffModalDropdowns(staff.site || staff.sites?.[0] || 'Ho Chi Minh', staff.status || 'Active', staff.employmentType || '');
+    populateStaffModalDropdowns(staff.site || staff.sites?.[0] || 'Demo Office A', staff.status || 'Active', staff.employmentType || '');
 
     const titleEl = document.getElementById('lblEditStaffModalTitle');
     if (titleEl) titleEl.innerText = `Edit Staff Profile (${staff.name || staff.staffId})`;
@@ -30586,7 +30585,7 @@ window.PortalUtils = (function () {
     if (inputSeniority) inputSeniority.value = staff.seniority || '';
 
     const selSite = document.getElementById('selStaffSite');
-    if (selSite) selSite.value = staff.site || staff.sites?.[0] || 'Ho Chi Minh';
+    if (selSite) selSite.value = staff.site || staff.sites?.[0] || 'Demo Office A';
 
     const selWorkMode = document.getElementById('selStaffWorkMode');
     if (selWorkMode) selWorkMode.value = staff.workMode || staff.location || 'Office';
@@ -30708,7 +30707,7 @@ window.PortalUtils = (function () {
     }
 
     const department = document.getElementById('inputStaffDept')?.value.trim() || 'General';
-    const site = document.getElementById('selStaffSite')?.value || 'Ho Chi Minh';
+    const site = document.getElementById('selStaffSite')?.value || 'Demo Office A';
     const workMode = document.getElementById('selStaffWorkMode')?.value || 'Office';
     const title = document.getElementById('inputStaffTitle')?.value.trim() || '';
     const level = document.getElementById('inputStaffLevel')?.value.trim() || '';
@@ -35486,8 +35485,8 @@ window.UpgradeImpact = (() => {
 window.FleetIntelligence = (function () {
   'use strict';
 
-  // Canonical inventory site used by the existing Vietnam import mapping.
-  const DEFAULT_SITE = 'Ho Chi Minh';
+  // Default to All Sites in the static demo so all fictional offices appear immediately.
+  const DEFAULT_SITE = '';
   const REPORT_CONTRACT_VERSION = 30;
   // Fleet reporting scope only; keep aligned with backend HIR-IsFocusedCategory.
   const FLEET_CATEGORY_ALIASES = new Set(["laptop","laptops","notebook","notebooks","laptop computer","laptop computers","notebook computer","notebook computers","mac","macs","mac computer","mac computers","macbook","macbooks","macbook air","macbook pro","imac","imacs","mac mini","mac studio","mac pro","pc","pcs","personal computer","personal computers","desktop","desktops","desktop pc","desktop pcs","desktop computer","desktop computers","workstation","workstations","audio","audio equipment","audio equipments","audio device","audio devices","headset","headsets","headphone","headphones","earphone","earphones","earbuds","microphone","microphones","speaker","speakers","audio interface","audio interfaces","monitor","monitors","computer monitor","computer monitors","display","displays","computer display","computer displays","screen","screens","note book","note books","note book computer","note book computers","mac device","mac devices","pc computer","pc computers","office monitor","office monitors"]);
@@ -35759,8 +35758,8 @@ window.FleetIntelligence = (function () {
     state.serverToday = '';
     document.getElementById('fleetFilterRole').length = 1;
     const siteSelect = document.getElementById('fleetFilterSite');
-    siteSelect.length = 2; // Vietnam and All Sites are always available.
-    const seenSites = new Set([DEFAULT_SITE.toLowerCase()]);
+    siteSelect.length = 1; // All Sites is always available.
+    const seenSites = new Set();
     for (const raw of (typeof masterSites === 'undefined' || !Array.isArray(masterSites) ? [] : masterSites)) {
       if (typeof raw !== 'string') continue;
       const value = raw.trim();

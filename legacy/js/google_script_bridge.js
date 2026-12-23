@@ -1365,11 +1365,25 @@
       }
     };
 
-    const hideRecycleBinSection = () => {
+    const hideRecycleBinSection = (clickedBtn = null) => {
       recycleBinSectionActive = false;
       const section = document.getElementById('viewRecycleBin');
       if (section) section.classList.add('hidden');
       setRecycleNavActive(false);
+
+      const id = clickedBtn?.id || '';
+      if (id === 'btnMainTabStaffDirectory') {
+        document.getElementById('viewStaffDirectory')?.classList.remove('hidden');
+      } else if (id === 'btnMainTabFleetIntelligence') {
+        document.getElementById('viewFleetIntelligence')?.classList.remove('hidden');
+      } else if (id === 'btnMainTabLogTracker') {
+        document.getElementById('viewLogTracker')?.classList.remove('hidden');
+      } else {
+        // Asset Master sub-tabs (Asset Inventory, Audit History, Reports, CapEx, etc.)
+        document.getElementById('viewAssetMaster')?.classList.remove('hidden');
+        document.getElementById('assetWorkspaceActions')?.classList.remove('hidden');
+      }
+      window.ITAMOps?.syncBulkBarVisibility?.();
     };
 
     const fetchRecycleBinData = (showLoading = false) => {
@@ -1453,7 +1467,7 @@
         navRoot.addEventListener('click', (ev) => {
           const clickedBtn = ev.target?.closest?.('.unified-nav-track > button');
           if (clickedBtn && clickedBtn.id !== 'tabBtnRecycleBin' && recycleBinSectionActive) {
-            hideRecycleBinSection();
+            hideRecycleBinSection(clickedBtn);
           }
         }, true);
       }
